@@ -91,7 +91,7 @@ def test_calibration_recovers_a_known_gain_and_ignores_outliers():
 
 def test_year_over_year_impact_recovers_a_known_change():
     idx = pd.date_range("2025-01-01", periods=730, freq="D")
-    base = pd.Series(80 + 20 * np.sin(2 * np.pi * idx.dayofyear / 365), index=idx)
+    base = pd.Series(80 + 20 * np.sin(2 * np.pi * idx.day_of_year / 365), index=idx)
     after = base.copy()
     after[after.index >= "2026-03-01"] *= 0.8                       # a real 20% cut after deployment
     r = trends.before_after(after, pd.Timestamp("2026-03-01"), window_days=120, n_boot=300)

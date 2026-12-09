@@ -106,7 +106,7 @@ def base_features(series: pd.DataFrame) -> pd.DataFrame:
     ist = f["bucket"] + IST_OFFSET
     hour = ist.dt.hour + ist.dt.minute / 60
     f["hour_sin"], f["hour_cos"] = np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24)
-    f["dow"] = ist.dt.dayofweek
+    f["dow"] = ist.dt.day_of_week
     f["month_sin"], f["month_cos"] = np.sin(2 * np.pi * (ist.dt.month - 1) / 12), np.cos(2 * np.pi * (ist.dt.month - 1) / 12)
     f["rush"] = _rush(hour.to_numpy())
     f["festival_d"] = _festival_days(pd.DatetimeIndex(f["bucket"]))
@@ -123,7 +123,7 @@ def with_horizon(f: pd.DataFrame, h_min: int) -> pd.DataFrame:
     ist = tgt + IST_OFFSET
     hour = ist.dt.hour + ist.dt.minute / 60
     out["t_hour_sin"], out["t_hour_cos"] = np.sin(2 * np.pi * hour / 24), np.cos(2 * np.pi * hour / 24)
-    out["t_dow"] = ist.dt.dayofweek
+    out["t_dow"] = ist.dt.day_of_week
     out["t_rush"] = _rush(hour.to_numpy())
     clim = []
     for k in range(1, 8):                                    # same clock time k days before the target

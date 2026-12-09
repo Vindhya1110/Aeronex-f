@@ -58,7 +58,7 @@ def source_features(series: pd.DataFrame) -> pd.DataFrame:
         ist = g["bucket"] + IST_OFFSET
         hr = ist.dt.hour + ist.dt.minute / 60
         f["hour_sin"], f["hour_cos"] = np.sin(2 * np.pi * hr / 24), np.cos(2 * np.pi * hr / 24)
-        f["rush"], f["dow"] = _rush(hr.to_numpy()), ist.dt.dayofweek
+        f["rush"], f["dow"] = _rush(hr.to_numpy()), ist.dt.day_of_week
         tags = set(ZONES_BY_ID[zone].source_tags) if zone in ZONES_BY_ID else set()
         for t in TAGS:
             f[f"tag_{t}"] = float(t in tags)
