@@ -479,3 +479,20 @@ select{padding:8px 12px;border-radius:9px;border:1px solid rgba(94,234,212,.3);b
 
 /* the bottom sensor strip is not shown; readings live on the Hardware page */
 .hw-dock{display:none!important}
+
+/* ---------- moving neon fog behind every signed-in app page ---------- */
+body[data-role="user"]:not([data-view="home"]),body[data-role="admin"]:not([data-view="home"]){background:#04141c}
+body[data-role="user"]:not([data-view="home"]) .view.app,body[data-role="admin"]:not([data-view="home"]) .view.app{background:transparent}
+body[data-role="user"]:not([data-view="home"])::before,body[data-role="admin"]:not([data-view="home"])::before,
+body[data-role="user"]:not([data-view="home"])::after,body[data-role="admin"]:not([data-view="home"])::after{content:"";position:fixed;z-index:-1;pointer-events:none}
+body[data-role="user"]:not([data-view="home"])::before,body[data-role="admin"]:not([data-view="home"])::before{inset:0;background:linear-gradient(165deg,#04141c 0%,#06202b 55%,#0a3340 100%)}
+body[data-role="user"]:not([data-view="home"])::after,body[data-role="admin"]:not([data-view="home"])::after{
+  inset:-30% -30%;will-change:transform;
+  background:
+    radial-gradient(38% 30% at 20% 30%,rgba(56,189,248,.42),transparent 70%),
+    radial-gradient(34% 28% at 75% 20%,rgba(94,234,212,.34),transparent 70%),
+    radial-gradient(40% 32% at 60% 75%,rgba(56,189,248,.38),transparent 70%),
+    radial-gradient(30% 26% at 15% 80%,rgba(125,211,252,.30),transparent 70%);
+  animation:fogA 26s ease-in-out infinite alternate}
+@keyframes fogA{0%{transform:translate3d(-6%,-3%,0) scale(1)}50%{transform:translate3d(5%,4%,0) scale(1.12) rotate(2deg)}100%{transform:translate3d(8%,-5%,0) scale(1.05) rotate(-2deg)}}
+@media (prefers-reduced-motion:reduce){body[data-role]::after{animation:none!important}}
