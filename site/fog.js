@@ -14,7 +14,7 @@
   }
   function fbm(u, v, s) {                                // u, v in 0..1 over the tile
     let sum = 0, amp = 0.5, tot = 0;
-    for (let o = 0; o < 5; o++) { const per = P << o; sum += amp * vnoise(u * per, v * per, per, s + o); tot += amp; amp *= 0.55; }
+    for (let o = 0; o < 4; o++) { const per = P << o; sum += amp * vnoise(u * per, v * per, per, s + o); tot += amp; amp *= 0.42; }
     return sum / tot;
   }
   function texture(seed) {
@@ -24,9 +24,9 @@
       const u = x / N, v = y / N;
       const qx = fbm(u, v, seed), qy = fbm(u + 0.37, v + 0.71, seed + 9);
       const rx = fbm(u + 0.9 * qx, v + 0.9 * qy, seed + 20);          // warp twice: wisps and curls
-      let t = (rx - 0.30) / 0.45; t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
+      let t = (rx - 0.22) / 0.62; t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
       const i = (y * N + x) * 4;
-      d[i] = 30 + 55 * t; d[i + 1] = 80 + 80 * t; d[i + 2] = 140 + 70 * t; d[i + 3] = 255 * 0.5 * t;   // blue-grey smoke, denser = lighter
+      d[i] = 25 + 85 * t; d[i + 1] = 125 + 95 * t; d[i + 2] = 205 + 40 * t; d[i + 3] = 255 * 0.6 * t;   // bright azure haze, denser = lighter
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL("image/png");

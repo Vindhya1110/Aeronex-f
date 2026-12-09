@@ -269,7 +269,8 @@ h3{color:var(--ink)}
 .hw-log pre{height:130px;overflow:auto;margin-top:8px;font:12px/1.5 ui-monospace,Consolas,monospace;color:#8fb3c0;white-space:pre-wrap;word-break:break-all}
 
 /* ---------- map + weather ---------- */
-.map-wrap{display:grid;grid-template-columns:1fr 320px;gap:20px}
+.map-wrap{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
+.map-wrap>.map-box{position:sticky;top:84px}
 .map-box{border-radius:var(--radius);border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;background:#dff0f3;min-height:500px}
 #mapEl{position:relative;z-index:0;isolation:isolate;height:500px;width:100%}
 .map-side{display:flex;flex-direction:column;gap:16px}
@@ -482,12 +483,12 @@ select{padding:8px 12px;border-radius:9px;border:1px solid rgba(94,234,212,.3);b
 
 /* ---------- moving smoke-like fog behind every signed-in app page (texture drawn by fog.js) ---------- */
 .fog{display:none;position:fixed;left:0;top:0;z-index:-1;pointer-events:none;will-change:transform;background-repeat:repeat}
-#fogA{width:calc(100vw + 900px);height:calc(100vh + 900px);background-image:var(--fog1);background-size:900px 900px;opacity:.85;animation:fogA 95s linear infinite}
-#fogB{width:calc(100vw + 1400px);height:calc(100vh + 1400px);background-image:var(--fog2);background-size:1400px 1400px;opacity:.6;animation:fogB 150s linear infinite}
+#fogA{width:calc(100vw + 900px);height:calc(100vh + 900px);background-image:var(--fog1);background-size:900px 900px;opacity:.9;animation:fogA 95s linear infinite}
+#fogB{width:calc(100vw + 1400px);height:calc(100vh + 1400px);background-image:var(--fog2);background-size:1400px 1400px;opacity:.7;animation:fogB 150s linear infinite}
 @keyframes fogA{from{transform:translate3d(-900px,-450px,0)}to{transform:translate3d(0,0,0)}}
 @keyframes fogB{from{transform:translate3d(0,-700px,0)}to{transform:translate3d(-1400px,0,0)}}
-body[data-role="user"]:not([data-view="home"]),body[data-role="admin"]:not([data-view="home"]){background:#020a12}
+body[data-role="user"]:not([data-view="home"]),body[data-role="admin"]:not([data-view="home"]){background:#04243a}
 body[data-role="user"]:not([data-view="home"]) .view.app,body[data-role="admin"]:not([data-view="home"]) .view.app{background:transparent}
 body[data-role="user"]:not([data-view="home"]) .fog,body[data-role="admin"]:not([data-view="home"]) .fog{display:block}
-body[data-role="user"]:not([data-view="home"])::before,body[data-role="admin"]:not([data-view="home"])::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(120% 90% at 50% 40%,#06202b 0%,#03121b 55%,#020a12 100%)}
+body[data-role="user"]:not([data-view="home"])::before,body[data-role="admin"]:not([data-view="home"])::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:radial-gradient(120% 90% at 40% 30%,#0b4466 0%,#06304a 50%,#04243a 100%)}
 @media (prefers-reduced-motion:reduce){.fog{animation:none!important}}
