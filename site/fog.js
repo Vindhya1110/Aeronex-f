@@ -14,7 +14,7 @@
   }
   function fbm(u, v, s) {                                // u, v in 0..1 over the tile
     let sum = 0, amp = 0.5, tot = 0;
-    for (let o = 0; o < 4; o++) { const per = P << o; sum += amp * vnoise(u * per, v * per, per, s + o); tot += amp; amp *= 0.42; }
+    for (let o = 0; o < 6; o++) { const per = P << o; sum += amp * vnoise(u * per, v * per, per, s + o); tot += amp; amp *= 0.5; }
     return sum / tot;
   }
   function texture(seed) {
@@ -24,9 +24,10 @@
       const u = x / N, v = y / N;
       const qx = fbm(u, v, seed), qy = fbm(u + 0.37, v + 0.71, seed + 9);
       const rx = fbm(u + 0.9 * qx, v + 0.9 * qy, seed + 20);          // warp twice: wisps and curls
-      let t = (rx - 0.22) / 0.62; t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
+      let t = (rx - 0.36) / 0.40; t = Math.max(0, Math.min(1, t)); t = t * t * (3 - 2 * t);
       const i = (y * N + x) * 4;
-      d[i] = 25 + 85 * t; d[i + 1] = 125 + 95 * t; d[i + 2] = 205 + 40 * t; d[i + 3] = 255 * 0.6 * t;   // bright azure haze, denser = lighter
+      const g = 0.9 + 0.2 * hash(x, y, 7);   // fine grain, like real smoke footage
+      d[i] = (22 + 58 * t) * g; d[i + 1] = (72 + 78 * t) * g; d[i + 2] = (120 + 80 * t) * g; d[i + 3] = 255 * 0.62 * t;   // bright azure haze, denser = lighter
     }
     ctx.putImageData(img, 0, 0);
     return cv.toDataURL("image/png");
@@ -35,7 +36,9 @@
     if (document.getElementById("fogA")) return;
     const root = document.documentElement.style;
     root.setProperty("--fog1", `url(${texture(3)})`); root.setProperty("--fog2", `url(${texture(41)})`);
-    ["fogA", "fogB"].forEach((id) => { const e = document.createElement("div"); e.id = id; e.className = "fog"; e.setAttribute("aria-hidden", "true"); document.body.prepend(e); });
+    const wrap = document.createElement("div"); wrap.id = "fogWrap"; wrap.setAttribute("aria-hidden", "true");
+    ["fogA", "fogB"].forEach((id) => { const e = document.createElement("div"); e.id = id; e.className = "fog"; wrap.appendChild(e); });
+    document.body.prepend(wrap);
   }
   if (document.body) mount(); else addEventListener("DOMContentLoaded", mount);
 })();
