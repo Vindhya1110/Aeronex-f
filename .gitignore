@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+.env
+node_modules/
+.claude/
+*.log
+.DS_Store
+Thumbs.db
+
+# raw exports / replay files stay local; only sample fixtures are tracked
+data/*
+!data/.gitkeep
+!data/sample_*

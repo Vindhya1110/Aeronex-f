@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Aeronex - zone-by-zone air quality intelligence for Hyderabad</title>
+  <meta name="description" content="Aeronex turns low-cost sensors into zone-level AQI, pollution-source hypotheses, anomaly alerts and short-term forecasts for Hyderabad.">
+  <meta name="theme-color" content="#06202b">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="twin.css">
+  <link rel="stylesheet" href="portal.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- ===================== NAVBAR ===================== -->
+  <header class="nav" id="nav">
+    <div class="wrap nav-in">
+      <a class="brand" href="#home" aria-label="Aeronex home">
+        <svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+          <defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5eead4"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs>
+          <circle cx="24" cy="24" r="21" fill="none" stroke="url(#lg)" stroke-width="3"/>
+          <path d="M8 27c6 0 6-7 12-7s6 7 12 7 5-4 8-4" fill="none" stroke="url(#lg)" stroke-width="3" stroke-linecap="round"/>
+          <path d="M12 34c5 0 5-5 10-5s5 5 10 5 4-3 6-3" fill="none" stroke="url(#lg)" stroke-width="2.4" stroke-linecap="round" opacity=".6"/>
+          <circle cx="33" cy="14" r="2.6" fill="#5eead4"/>
+        </svg>
+        <span>Aeronex</span>
+      </a>
+      <nav class="links" id="links" aria-label="Main">
+        <a href="#home">Home</a>
+        <a href="#live">Live AQI</a>
+        <a href="#map">Map</a>
+        <a href="#forecast">Forecast</a>
+        <a href="#routes">Bus routes</a>
+        <a href="#myalerts" data-roles="user" hidden>My alerts</a>
+        <a href="#control" data-roles="admin" hidden>Control room</a>
+        <a href="#hardware" data-roles="admin" hidden>Hardware</a>
+        <a href="#twin" data-roles="admin" hidden>Digital twin</a>
+        <a href="/app/" data-roles="admin" hidden>Analytics</a>
+        <a href="#" class="m-only" id="mobAuth" data-login="in">Sign in</a>
+      </nav>
+      <div class="nav-auth" id="navAuth"><a class="nav-off" href="#" data-login="inoff">Officials</a><a class="btn btn-ghost nav-cta" href="#" data-login="up">Create account</a><a class="btn btn-primary nav-cta" href="#" data-login="in">Sign in</a></div>
+      <div class="nb-wrap" id="nbWrap" hidden>
+        <button class="nb" id="nbBell" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="np">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="nb-n" id="nbN" hidden>0</span>
+        </button>
+        <div class="np" id="np" role="dialog" aria-label="Notifications" hidden>
+          <div class="np-h"><b>Notifications</b><span class="np-act"><button type="button" id="npRead">Mark all read</button><button type="button" id="npClear">Clear</button></span></div>
+          <ul class="np-l" id="npList"></ul>
+        </div>
+      </div>
+      <button class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="links"><span></span><span></span><span></span></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <div class="view" data-view="home">
+    <!-- ===================== HERO ===================== -->
+    <section class="hero" id="home">
+      <canvas id="sky" aria-hidden="true"></canvas>
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap hero-in">
+        <div class="hero-copy">
+          <span class="pill"><i class="dot"></i> <span data-city="name">Hyderabad</span> &middot; <span data-city="zones">6</span> zones &middot; <span data-city="nodes">11</span> sensor nodes</span>
+          <h1>Know the air you breathe, <span class="grad">zone by zone.</span></h1>
+          <p class="lead">Aeronex turns low-cost sensors on city corridors and buses into live zone AQI, a transparent guess at <em>what</em> is polluting, early anomaly alerts and short-term forecasts.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" href="#" data-login="in">Sign in <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+            <a class="btn btn-ghost btn-lg" href="#routes">See the bus routes</a>
+          </div>
+          <ul class="trust">
+            <li><b>PM2.5 &amp; PM10</b> CPCB-band AQI</li>
+            <li><b>Source hints</b> smoke / traffic / dust</li>
+            <li><b>60&nbsp;min</b> forecast horizon</li>
+          </ul>
+        </div>
+
+        <div class="gauge-card" aria-live="polite">
+          <div class="gauge-top"><span class="live-dot"></span> City average, right now <span class="src src-net" id="gSrc">connecting</span></div>
+          <div class="gauge">
+            <svg viewBox="0 0 200 200" aria-hidden="true">
+              <circle class="g-bg" cx="100" cy="100" r="84"/>
+              <circle class="g-fg" id="gArc" cx="100" cy="100" r="84"/>
+            </svg>
+            <div class="g-center">
+              <div class="g-num" id="gNum">--</div>
+              <div class="g-cat" id="gCat">connecting&hellip;</div>
+            </div>
+          </div>
+          <div class="g-foot" id="gFoot">Indicative AQI from prototype sensors</div>
+          <div class="g-scale" aria-hidden="true"><i style="--c:#00b050"></i><i style="--c:#92d050"></i><i style="--c:#ffc000"></i><i style="--c:#ff7c00"></i><i style="--c:#ff0000"></i><i style="--c:#800000"></i></div>
+        </div>
+      </div>
+      <div class="wave" aria-hidden="true">
+        <svg viewBox="0 0 1440 120" preserveAspectRatio="none"><path class="w1" d="M0 70c120 30 240 30 360 0s240-30 360 0 240 30 360 0 240-30 360 0v50H0z"/><path class="w2" d="M0 85c120-25 240-25 360 0s240 25 360 0 240-25 360 0 240 25 360 0v35H0z"/></svg>
+      </div>
+    </section>
+
+    <!-- ===================== THE DEVICE ===================== -->
+    <section class="sec" id="node">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">The device</span>
+          <h2>A sensor node that rides the bus.</h2>
+          <p>One compact, battery-powered unit bolts onto a city bus. As the bus drives its route, it measures the air along the whole road instead of at one fixed spot.</p>
+        </header>
+        <div class="fig-grid">
+          <figure class="reveal"><img src="img/node-on-bus.jpg" alt="Sensor node with three gas sensors and a GPS antenna mounted on the side of a city bus" loading="lazy"><figcaption><b>On the road.</b> Mounted on a city bus, with the gas sensors facing the traffic and the GPS and radio antennas on top.</figcaption></figure>
+          <figure class="reveal"><img src="img/node-inside.jpg" alt="Cut-away view of the node: gas sensors on top, ESP32 board with DHT11 and barometer in the middle, battery at the bottom" loading="lazy"><figcaption><b>Inside.</b> Top: gas sensors (the photo shows the earlier build; the current node carries MQ-131 and MQ-135 plus a PMS7003 particulate sensor). Middle: ESP32 board, DHT11 humidity sensor and barometer. Bottom: battery with its charging and boost board.</figcaption></figure>
+        </div>
+        <p class="center reveal"><a class="btn btn-primary" href="#routes">See it on three bus routes</a></p>
+      </div>
+    </section>
+
+    <!-- ===================== FEATURES ===================== -->
+    <section class="sec alt" id="features">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">What you get</span>
+          <h2>From raw sensor counts to decisions.</h2>
+          <p>A full pipeline, not just a chart: validation, analytics, explainable attribution and alerts.</p>
+        </header>
+        <div class="cards">
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4m6-4v4M9 18v4m6-4v4M2 9h4m-4 6h4m12-6h4m-4 6h4"/></svg></div><h3>Hardware node</h3><p>Raw ESP32 readings over USB: three gas proxies, temperature, humidity, pressure and altitude, with warm-up and fault flags.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M4 18V9m5 9V5m5 13v-7m5 7V8" /></svg></div><h3>Zone AQI</h3><p>CPCB-band AQI from PM2.5/PM10, smoothed per zone, with the raw readings always one click away.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.4"/></svg></div><h3>Live map</h3><p>Leaflet map with zone AQI pins and your hardware node. Falls back to an offline schematic when there is no internet.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 4-7 5 5"/><path d="M3 21h18" /></svg></div><h3>Short-term forecast</h3><p>AQI forecasts from 15 minutes to 72 hours (sign in), always scored against simple baselines and labelled with the method that produced them.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-5-5"/></svg></div><h3>Source insight</h3><p>Is it traffic, dust or smoke? A transparent rule-based hypothesis with a confidence score &mdash; and it abstains when unsure.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><path d="M12 3 2 21h20L12 3z"/><path d="M12 10v5m0 3v.01"/></svg></div><h3>Anomaly events</h3><p>Deviations from each zone's own baseline become events that move through detected, confirmed and recommended action.</p></article>
+          <article class="card reveal"><div class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg></div><h3>Node health</h3><p>Online status, GPS validity, warm-up and sensor faults for every fixed and bus-mounted node.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== HOW IT WORKS ===================== -->
+    <section class="sec" id="how">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">How it works</span>
+          <h2>Four steps from street to screen.</h2>
+        </header>
+        <ol class="steps">
+          <li class="reveal"><span class="n">1</span><h3>Sense</h3><p>PM2.5/PM10 and gas-proxy sensors on corridor poles and city buses.</p></li>
+          <li class="reveal"><span class="n">2</span><h3>Collect</h3><p>A gateway forwards packets to the API, which validates, de-duplicates and stores them. Nothing is lost if the link drops.</p></li>
+          <li class="reveal"><span class="n">3</span><h3>Analyse</h3><p>The worker computes AQI, baselines, source hypotheses, anomalies and forecasts.</p></li>
+          <li class="reveal"><span class="n">4</span><h3>Act</h3><p>Dashboards for the public and officials, with recommended actions for open events.</p></li>
+        </ol>
+        <div class="honest reveal">
+          <b>Honest by design.</b> Gas sensors are raw proxy indices, never claimed as concentrations. Source labels say <em>probable</em>. AQI is indicative, not the official 24-hour figure. Without a backend, zone AQI is an Open-Meteo model estimate, shown as such.
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== CTA ===================== -->
+    <section class="sec about" id="start">
+      <div class="wrap">
+        <div class="cta-box wide reveal">
+          <h3>Ready to see the numbers?</h3>
+          <p>Sign in with your name and password.</p>
+          <a class="btn btn-primary btn-lg" href="#" data-login>Sign in</a>
+        </div>
+      </div>
+    </section>
+    </div>
+    <div class="view app" data-view="routes" hidden>
+    <!-- ===================== BUS ROUTES ===================== -->
+    <section class="sec" id="routes">
+      <div class="wrap">
+        <header class="sec-head">
+          <span class="eyebrow">Mobile sensing</span>
+          <h2>One bus samples a whole corridor.</h2>
+          <p>A fixed node measures one spot. A node on a city bus measures every ~100 m of road it drives, so three routes into <span data-city="dest">JNTU</span> cover far more ground than a handful of fixed pins.</p>
+        </header>
+        <p class="sim-banner" id="rtBanner"><span class="src src-sim">SIMULATION</span> <span id="rtBannerTxt">Bus positions and every reading along the road are simulated for this demo. Nothing on this page is a measurement.</span></p>
+        <div class="hw-bar">
+          <button class="btn btn-primary" id="rtPlay" type="button">Pause</button>
+          <label>Demo speed <select id="rtSpeed"><option value="10">x10</option><option value="30" selected>x30</option><option value="60">x60</option><option value="120">x120</option></select></label>
+          <label>Mode <select id="rtMode"><option value="sim">Simulation (all buses simulated)</option><option value="live" data-roles="admin">Live ESP32 (real gas readings, simulated position)</option></select></label>
+          <button class="btn btn-ghost" id="rtReset" type="button">Reset trails</button>
+        </div>
+        <p class="place-msg" id="rtNote" role="status"></p>
+        <div class="wx-card dev-card" id="devLoc" aria-live="polite" hidden></div>
+        <p class="hw-note map-note" id="hmStats"></p>
+        <div class="map-wrap">
+          <div class="map-box"><div id="routeMap" aria-label="Map of three bus routes to the destination with moving buses"></div></div>
+          <div class="map-side">
+            <div class="wx-card" id="busCards"><h3>Buses</h3><p class="muted">Loading routes...</p></div>
+            <div class="wx-card" id="routeStats"><h3>Coverage</h3></div>
+            <div class="wx-card legend"><h3>Reading</h3>
+              <ul><li><i style="--c:#00b050"></i>Good</li><li><i style="--c:#ffc000"></i>Moderate</li><li><i style="--c:#ff7c00"></i>Poor</li><li><i style="--c:#ff0000"></i>Very Poor, or a hotspot candidate (red circle)</li></ul>
+              <small>Simulated buses are coloured by simulated AQI. The bus with your live ESP32 is coloured by its gas level against your alert setting, not by AQI, because the prototype has no PM sensor.</small>
+            </div>
+          </div>
+        </div>
+        <ol class="flow">
+          <li><b>1. Sense</b>The node on the bus reads three gas sensors, temperature, humidity and pressure.</li>
+          <li><b>2. Tag</b>Every reading gets a GPS position and a time, so it belongs to a place on the road.</li>
+          <li><b>3. Send</b>Readings travel over LoRa or Wi-Fi to a gateway and the Aeronex service.</li>
+          <li><b>4. Map &amp; forecast</b>Readings from all buses and fixed nodes feed the heatmap, hotspot detection and forecasts.</li>
+        </ol>
+      </div>
+    </section>
+    </div>
+    <div class="view app" data-view="hardware" data-roles="admin" hidden>
+    <!-- ===================== HARDWARE (always visible, never behind login) ===================== -->
+    <section class="sec dark" id="hardware">
+      <div class="wrap">
+        <header class="sec-head">
+          <span class="eyebrow">Hardware node</span>
+          <h2>Live from the ESP32, straight over USB.</h2>
+          <p>Readings stream from your board in the browser. They stay on screen after a reload or unplug, clearly marked as stored.</p>
+          <p class="src-line"><span class="src src-hw">MEASURED &middot; ESP32 over USB</span> <span class="src src-ref">the weather comparison below is a MODEL value</span></p>
+        </header>
+
+        <p class="hw-warn" id="hwUnsupported" hidden>This browser can't open serial ports. Open the site in Chrome or Edge on a desktop. If it still fails, run <code>python -m http.server</code> in this folder and open <code>http://localhost:8000</code>. Stored readings still show below.</p>
+
+        <div class="hw-bar">
+          <span class="hw-state off" id="hwState" role="status"><i></i><span id="hwStateTxt">Not connected</span></span>
+          <button class="btn btn-primary" id="hwConnect" type="button">Connect USB port</button>
+          <button class="btn btn-ghost" id="hwDisconnect" type="button" disabled>Disconnect</button>
+          <label>Baud rate <input type="number" id="hwBaud" value="115200" min="300" step="100"></label>
+          <span class="hw-help">In the list, choose the entry labelled COM9.</span>
+        </div>
+
+        <div class="hw-bar" role="group" aria-label="Device mode">
+          <strong>Mode</strong>
+          <span class="hw-modes">
+            <button type="button" data-hwmode="normal" disabled>Normal</button>
+            <button type="button" data-hwmode="warning" disabled>Warning</button>
+            <button type="button" data-hwmode="silent" disabled>Silent</button>
+          </span>
+          <label>Alert at ADC &ge; <input type="number" id="hwThresh" value="2500" min="0" max="4095" step="50"></label>
+          <span class="hw-help" id="hwModeHelp"></span>
+        </div>
+
+        <p class="hw-msg" id="hwMsg" role="status"></p>
+        <p class="hw-sync" id="hwSync" role="status"></p>
+        <div class="hw-banner" id="hwBanner" role="alert"></div>
+
+        <div class="hw-grid" id="hwGrid"></div>
+        <div class="flags" id="hwFlags" aria-label="Data quality flags"></div>
+
+        <div class="hw-two">
+          <div class="hw-card"><h3>Gas sensors over time</h3><canvas id="hwChart" aria-label="Gas sensor chart"></canvas></div>
+          <div class="hw-card">
+            <h3>Gas-proxy trend</h3><p class="hw-note" style="margin:0 0 8px">A straight-line extrapolation of the raw gas ADC values. It is <b>not</b> a pollution forecast: it has not been validated against held-out measurements and the MQ readings are not concentrations.</p><div id="hwFc"></div>
+            <h3 class="hw-sub">Source hint</h3><div id="hwSrc">Insufficient evidence.</div>
+          </div>
+        </div>
+
+        <div class="hw-two even">
+          <div class="hw-card"><h3>Sensor vs reference weather</h3><div id="hwCmp"></div></div>
+          <div class="hw-card">
+            <h3>Data &amp; serial monitor</h3>
+            <div class="hw-actions">
+              <button class="btn btn-ghost" id="hwDownload" type="button" disabled>Download CSV</button>
+              <button class="btn btn-ghost" id="hwClear" type="button" disabled>Clear stored data</button>
+              <span class="hw-help" id="hwCount">0 readings kept</span>
+            </div>
+            <details class="hw-log"><summary>Raw serial lines</summary><pre id="hwLog"></pre></details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    </div>
+    <div class="view app" data-view="live" hidden>
+    <!-- ===================== LIVE SNAPSHOT ===================== -->
+    <section class="sec" id="live">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <span class="eyebrow">Live snapshot</span>
+          <h2>Six corridors. One honest picture.</h2>
+          <p>Each card is a <span data-city="name">Hyderabad</span> pollution area with its current indicative AQI. The page refreshes every 15 seconds.</p>
+          <p class="src-line"><span class="src src-net" id="liveSrc">connecting</span> <span class="upd" id="liveUpd" role="status"></span></p>
+        </header>
+        <div class="zones" id="zones">
+          <!-- filled by app.js -->
+        </div>
+        <div class="stat-strip reveal">
+          <div><b data-count="6" id="stZones">6</b><span>zones monitored</span></div>
+          <div><b data-count="11" id="stNodes">11</b><span>sensor nodes</span></div>
+          <div><b id="stOnline">--</b><span>nodes online now</span></div>
+          <div><b id="stWorst">--</b><span>highest zone right now</span></div>
+        </div>
+        <div class="aqi-key reveal" aria-label="What the AQI levels mean">
+          <h3>What the AQI levels mean</h3>
+          <ul>
+            <li style="--c:#00b050"><b>0-50 Good</b><span>Minimal impact.</span></li>
+            <li style="--c:#92d050"><b>51-100 Satisfactory</b><span>Minor discomfort for very sensitive people.</span></li>
+            <li style="--c:#ffc000"><b>101-200 Moderate</b><span>Breathing discomfort for people with lung or heart disease, children and older adults.</span></li>
+            <li style="--c:#ff7c00"><b>201-300 Poor</b><span>Discomfort for most people on prolonged exposure.</span></li>
+            <li style="--c:#ff0000"><b>301-400 Very Poor</b><span>Respiratory illness on prolonged exposure.</span></li>
+            <li style="--c:#a00000"><b>401+ Severe</b><span>Affects healthy people too; serious for those with heart or lung disease.</span></li>
+          </ul>
+          <p class="hint">Indian CPCB bands, from PM2.5 and PM10 only (an indicative index). <a href="#" data-login="up">Create a free account</a> for alerts with the likely cause and what to do, or officials can <a href="#" data-login="off">request access</a> to the control room.</p>
+        </div>
+      </div>
+    </section>
+
+    </div>
+    <div class="view app" data-view="map" hidden>
+    <!-- ===================== MAP ===================== -->
+    <section class="sec" id="map">
+      <div class="wrap">
+        <header class="sec-head">
+          <span class="eyebrow">Live map</span>
+          <h2>India at a glance. Click anywhere for the AQI.</h2>
+          <p>The shading shows modelled air quality across India. Zoom in to a city to see its Aeronex zones, or click any spot, or search a PIN code or place, for the area name, PIN, district, AQI and weather.</p>
+          <p class="src-line"><span class="src src-ref">MODEL &middot; the shading, city markers and place lookups are Open-Meteo values</span> <span class="src src-hw">MEASURED &middot; the ESP32 pin is your board</span> <span class="upd" id="hmUpd" role="status"></span></p>
+        </header>
+        <form class="place-search" id="placeForm" role="search">
+          <input id="placeQ" type="search" placeholder="PIN code or place, e.g. 500081 or Kukatpally" data-city-ph="search" aria-label="Search by PIN code or place">
+          <button class="btn btn-primary" type="submit">Search</button>
+          <label class="chk"><input type="checkbox" id="mapHeat" checked> Heat shading</label>
+        </form>
+        <div class="chips" id="distChips" aria-label="Jump to"></div>
+        <p class="place-msg" id="placeMsg" role="status"></p>
+        <div class="chips" id="placeHist" aria-label="Recent places"></div>
+        <div class="map-wrap">
+          <div class="map-box"><div id="mapEl" aria-label="Map of India with an air-quality heat shading, city markers, zone pins and the hardware node"></div></div>
+          <div class="map-side">
+            <div class="wx-card place" id="place" aria-live="polite"><h3>Selected place</h3><p class="muted">Click the map or search above.</p></div>
+            <aside class="wx-card" id="wx" aria-live="polite"><h3>Weather</h3><p>Loading...</p></aside>
+            <div class="wx-card legend"><h3>AQI bands (CPCB)</h3>
+              <ul><li><i style="--c:#00b050"></i>Good 0-50</li><li><i style="--c:#92d050"></i>Satisfactory 51-100</li><li><i style="--c:#ffc000"></i>Moderate 101-200</li><li><i style="--c:#ff7c00"></i>Poor 201-300</li><li><i style="--c:#ff0000"></i>Very Poor 301-400</li><li><i style="--c:#a00000"></i>Severe 401+</li></ul>
+              <small id="hmNote">Loading the national shading...</small><small>Gas sensors are never converted to AQI.</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    </div>
+    <div class="view app" data-view="forecast" hidden>
+    <!-- ===================== FORECAST ===================== -->
+    <section class="sec" id="forecast">
+      <div class="wrap">
+        <header class="sec-head">
+          <span class="eyebrow">Forecast</span>
+          <h2>What the air will do next.</h2>
+          <p>Hourly AQI for the past two days and the next two, for any zone or the place you picked on the map.</p>
+          <p class="src-line"><span class="src src-ref">MODEL &middot; CAMS via Open-Meteo</span> <span class="upd" id="fcUpd" role="status"></span></p>
+        </header>
+        <div class="hw-bar">
+          <label>Place <select id="fcPlace"></select></label>
+          <span class="hw-help" id="fcInfo"></span>
+        </div>
+        <div class="fc-cards" id="fcCards"></div>
+        <div class="hw-card"><h3>AQI by hour</h3><canvas id="fcChart" aria-label="Hourly AQI chart"></canvas></div>
+        <p class="hw-note">This is a model forecast (CAMS via Open-Meteo), not a prediction from your sensors. The trend of your own gas-sensor readings is in the Hardware view, labelled as a trend, not a forecast.</p>
+      </div>
+    </section>
+
+    </div>
+    <div class="view app" data-view="twin" data-roles="admin" hidden>
+    <!-- ===================== DIGITAL TWIN ===================== -->
+    <section class="sec" id="twin">
+      <div class="wrap">
+        <header class="sec-head">
+          <span class="eyebrow">Digital twin</span>
+          <h2>One bus. Every sensor. Explained.</h2>
+          <p>An interactive 3D model of an Aeronex-equipped city bus. Click a sensor to see its readings, its wiring to the ESP32-S3, what it can and cannot tell you, and how its data becomes air-quality intelligence. The model is simplified and not to scale; placement inside the enclosure is illustrative.</p>
+        </header>
+
+        <div class="tw-top">
+          <div class="tw-modes" role="group" aria-label="Data mode">
+            <button type="button" id="twModeLive" aria-pressed="false">Live hardware</button>
+            <button type="button" id="twModeSim" aria-pressed="true">Simulation</button>
+          </div>
+          <div class="tw-chips" id="twChips" role="status" aria-live="polite"></div>
+          <button type="button" class="btn btn-primary" id="twConnect" hidden>Connect USB</button>
+        </div>
+        <div class="tw-banner" id="twBanner" role="status"></div>
+
+        <div class="tw-grid">
+          <div class="tw-stage">
+            <div class="tw-view" id="twView">
+              <canvas id="twCanvas" tabindex="0" role="img" aria-label="Interactive 3D model of a city bus with the Aeronex sensor enclosure. Drag to rotate, scroll to zoom, arrow keys to orbit, plus and minus to zoom. Select components from the list beside it."></canvas>
+              <div class="tw-loading" id="twLoading">Loading the 3D scene...</div>
+              <div class="tw-err" id="twErr" hidden></div>
+              <div class="tw-tip" id="twTip" hidden></div>
+              <div class="tw-simtag" id="twSimTag" hidden>SIMULATION</div>
+              <div class="tw-hint">Drag: rotate &middot; wheel: zoom &middot; right-drag: pan &middot; click a part</div>
+            </div>
+            <div class="tw-bar" role="toolbar" aria-label="Camera">
+              <span class="tw-lbl">Camera</span>
+              <button type="button" class="tw-b" data-cam="iso">Isometric</button><button type="button" class="tw-b" data-cam="front">Front</button><button type="button" class="tw-b" data-cam="rear">Rear</button><button type="button" class="tw-b" data-cam="side">Side</button><button type="button" class="tw-b" data-cam="top">Top</button><button type="button" class="tw-b" data-cam="enclosure">Device</button>
+              <button type="button" class="tw-b" id="twReset3d">Reset view</button>
+              <button type="button" class="tw-b" id="twTouch" aria-pressed="false" hidden>3D touch control: off (swipe scrolls the page)</button>
+            </div>
+            <div class="tw-bar" role="toolbar" aria-label="View options">
+              <span class="tw-lbl">View</span>
+              <button type="button" class="tw-b" id="twViewExt" aria-pressed="true">Exterior</button><button type="button" class="tw-b" id="twViewInsp" aria-pressed="false">Hardware inspection</button>
+              <label class="chk"><input type="checkbox" id="twExplode"> Exploded</label>
+              <span class="tw-lbl">Wires</span>
+              <label class="chk"><input type="checkbox" id="twLData" checked> Data</label><label class="chk"><input type="checkbox" id="twLPower" checked> Power</label><label class="chk"><input type="checkbox" id="twLWire" checked> Wireless</label>
+              <button type="button" class="tw-b" id="twFlowToggle" aria-pressed="false">Explain data flow</button>
+            </div>
+            <div class="tw-legend" id="twLegend"></div>
+          </div>
+
+          <aside class="tw-side">
+            <div class="hw-card tw-list"><h3>Components</h3><div id="twList"></div></div>
+            <div class="hw-card tw-detail" id="twDetail" aria-live="polite"></div>
+          </aside>
+        </div>
+
+        <div class="tw-lower">
+          <div class="hw-card tw-flow" id="twFlowBox"><h3>Sensor to intelligence: the data path</h3><div id="twFlowBody"></div></div>
+          <div class="hw-card tw-ops" id="twOps">
+            <h3>Bus operation</h3>
+            <div class="tw-opsbar">
+              <label>Route <select id="twRoute"></select></label>
+              <button type="button" class="btn btn-primary" id="twPlay">Pause</button>
+              <button type="button" class="btn btn-ghost" id="twReset">Reset</button>
+              <label>Speed <select id="twSpeed"><option value="10">x10</option><option value="30" selected>x30</option><option value="60">x60</option><option value="120">x120</option></select></label>
+            </div>
+            <div class="tw-prog" id="twProg" aria-hidden="true"><i></i></div>
+            <p class="tw-note" id="twOpsInfo"></p>
+            <p class="tw-loc" id="twLoc"></p>
+            <div class="tw-map"><div id="twMap" aria-label="Map of the selected route and the bus position"></div></div>
+          </div>
+          <div class="hw-card tw-time" id="twTime"><h3>Event timeline</h3><div id="twTimeBody"></div></div>
+          <div class="hw-card tw-why" id="twWhy"><h3>Why was this flagged?</h3><div id="twWhyBody"></div></div>
+        </div>
+      </div>
+    </section>
+    </div>
+    <div class="view app pt" data-view="myalerts" data-roles="user" hidden>
+    <!-- ===================== MY ALERTS (signed-in residents) ===================== -->
+    <section class="psec" id="myalerts">
+      <div class="pwrap">
+        <header class="sec-head">
+          <span class="peyebrow">Your air</span>
+          <h2>Alerts and advice for your area</h2>
+          <p>Pick your area to see how the air is now, what is probably causing it, and how to protect yourself. When air quality turns Poor or worse you get an alert here and, if you turn it on, a notification on this device.</p>
+        </header>
+        <div class="alert warning" id="paOffline" role="alert" hidden><h4>Cannot reach the Aeronex server</h4><p id="paOfflineTxt"></p><button class="btn btn-ghost btn-sm" id="paRetry" type="button">Try again</button></div>
+        <div class="toolbar">
+          <label class="f">Your area <select id="paZoneSel" aria-label="Choose your area"></select></label>
+          <span id="paOrigin"></span><span class="pmuted" id="paUpdated" role="status"></span>
+        </div>
+        <div class="grid g2">
+          <div class="pcard"><div class="aqi-hero"><div class="aqi-dial" id="paDial"><b id="paDialNum">--</b><span id="paDialCat">loading</span></div>
+            <div><h3 id="paHeroName">Loading...</h3><p class="pmuted" id="paHeroSub"></p><p id="paHeroCause"></p><p class="note" id="paCityLine"></p></div></div></div>
+          <div class="pcard advice" id="paAdvice"><h3>What you should do</h3><p class="pmuted">Loading guidance...</p></div>
+        </div>
+
+        <div class="psec-h"><span class="peyebrow">Alerts</span><h3>Get told when the air turns bad</h3></div>
+        <div class="grid g2">
+          <div class="pcard">
+            <h3>Notifications on this device</h3>
+            <p id="paNotifState" class="pmuted" role="status">Checking...</p>
+            <div class="toolbar" style="margin-top:10px">
+              <button class="btn btn-primary" id="paEnableBtn" type="button">Turn on alerts</button>
+              <button class="btn btn-ghost" id="paTestBtn" type="button">Send a test notification</button>
+              <button class="btn btn-ghost" id="paInstallBtn" type="button" hidden>Install the app</button>
+            </div>
+            <label class="chkl"><input type="checkbox" id="paOnlyMine"> Only notify me about my area</label>
+            <p class="note" id="paNotifNote"></p>
+          </div>
+          <div class="pcard"><h3>Latest alerts</h3><div id="paFeed" aria-live="polite"><p class="pmuted">Loading...</p></div></div>
+        </div>
+
+        <div class="psec-h"><span class="peyebrow">All areas</span><h3><span data-city="zones-word">Six</span> areas across <span data-city="name">Hyderabad</span></h3></div>
+        <div class="grid g3" id="paZoneGrid"></div>
+
+        <div class="psec-h"><span class="peyebrow">Why the air gets bad</span><h3>The main causes, and what you can do</h3>
+          <p class="sub">Aeronex looks at the pattern across its sensors to suggest the likely cause. It is an estimate, not a laboratory result.</p></div>
+        <div class="grid g2" id="paCauseGrid"></div>
+
+        <div class="psec-h"><span class="peyebrow">Health guide</span><h3>What each level means for you</h3></div>
+        <div class="pcard tbl-wrap"><table id="paBandTbl"><thead><tr><th>Level</th><th>Mask</th><th>What to do</th></tr></thead><tbody></tbody></table></div>
+        <p class="note" id="paDisclaimer"></p>
+      </div>
+    </section>
+    </div>
+    <div class="view app pt" data-view="control" data-roles="admin" hidden>
+    <!-- ===================== CONTROL ROOM (signed-in officials) ===================== -->
+    <section class="psec" id="control">
+      <div class="pwrap">
+        <header class="sec-head">
+          <span class="peyebrow">Officials</span>
+          <h2>Control room</h2>
+          <p>Pollution and vehicle-emission alerts, adaptive traffic-control recommendations, the causes behind the AQI, ways to reduce it, and reports. Decision support: confirm findings on site before acting.</p>
+        </header>
+        <div class="alert warning" id="ocOffline" role="alert" hidden><h4>Cannot reach the Aeronex server</h4><p id="ocOfflineTxt"></p></div>
+        <div class="toolbar"><span id="ocOrigin"></span><span class="pmuted" id="ocUpdated" role="status"></span>
+          <span class="subnav" role="navigation" aria-label="Control room sections"><button type="button" class="chip" data-scroll="ocAlerts">Alerts</button><button type="button" class="chip" data-scroll="ocTraffic">Traffic control</button><button type="button" class="chip" data-scroll="ocCauses">Causes</button><button type="button" class="chip" data-scroll="ocReduce">Reduce AQI</button><button type="button" class="chip" data-scroll="ocReports">Reports</button><button type="button" class="chip" data-scroll="ocAccess">Access requests <b id="ocReqBadge"></b></button></span></div>
+        <div class="kpis" id="ocKpis" aria-label="Summary"></div>
+
+        <div class="psec-h" id="ocAlerts"><span class="peyebrow">Alert centre</span><h3>Pollution and vehicle-emission alerts</h3>
+          <p class="sub">New alerts arrive here and as a notification on this device. High vehicle emissions are flagged for adaptive traffic control; every alert shows its evidence and a recommended action.</p></div>
+        <div class="grid g2">
+          <div class="pcard">
+            <div class="ptabs" role="group" aria-label="Filter alerts"><button class="ptab" data-f="all" aria-pressed="true" type="button">All</button><button class="ptab" data-f="traffic" aria-pressed="false" type="button">Traffic / vehicle emissions</button><button class="ptab" data-f="air_quality" aria-pressed="false" type="button">Air quality</button></div>
+            <div id="ocFeed" aria-live="polite" style="max-height:620px;overflow:auto"></div>
+          </div>
+          <div class="grid" style="align-content:start">
+            <div class="pcard"><h3>Notifications on this device</h3><p id="ocNotifState" class="pmuted" role="status">Checking...</p>
+              <div class="toolbar" style="margin-top:8px"><button class="btn btn-primary btn-sm" id="ocEnableBtn" type="button">Turn on alerts</button><button class="btn btn-ghost btn-sm" id="ocInstallBtn" type="button" hidden>Install the app</button></div>
+              <p class="note" id="ocNotifNote"></p></div>
+            <div class="pcard"><h3>Show the notification flow (demo)</h3>
+              <p class="note" style="margin-top:0">Sends a clearly labelled <b>DEMO</b> alert. Residents' phones and this page receive it within about 10 seconds. It is not data and never feeds the analytics.</p>
+              <div class="toolbar" style="margin-top:10px">
+                <label class="f">Scenario <select id="ocDemoScn"><option value="smoke">Smoke / open burning, Very Poor</option><option value="traffic">High vehicle emissions, Poor</option><option value="dust">Dust, Poor</option><option value="high_aqi">Very Poor, cause unclear</option></select></label>
+                <label class="f">Area <select id="ocDemoZone"></select></label>
+                <label class="f">Send to <select id="ocDemoAud"><option value="both">Public and officials</option><option value="public">Public only</option><option value="official">Officials only</option></select></label>
+              </div>
+              <button class="btn btn-primary" id="ocDemoBtn" type="button">Send demo alert</button><p class="note" id="ocDemoMsg" role="status"></p></div>
+          </div>
+        </div>
+
+        <div class="psec-h" id="ocTraffic"><span class="peyebrow">Adaptive traffic control</span><h3>Where vehicle emissions are high</h3>
+          <p class="sub">A zone is flagged when its particulate rise comes with a carbon-monoxide-sensitive (MQ-9) rise faster than the smoke sensors, typically in rush hour. This is a sensor-pattern indicator, <b>not a traffic count</b>: confirm with traffic data or cameras before changing signals.</p></div>
+        <div class="pcard tbl-wrap"><table id="ocTrTbl"><thead><tr><th>Area</th><th>AQI</th><th>Likely cause</th><th>Vehicle-emission level</th><th>PM2.5</th><th>MQ-9 rise</th><th>Recommended response</th></tr></thead><tbody></tbody></table></div>
+
+        <div class="psec-h" id="ocCauses"><span class="peyebrow">Causes</span><h3>What is driving the AQI up</h3></div>
+        <div class="toolbar"><label class="f">Period <select id="ocHours"><option value="6">Last 6 hours of data</option><option value="24" selected>Last 24 hours</option><option value="72">Last 3 days</option><option value="168">Last 7 days</option></select></label></div>
+        <div class="pcard"><div class="plegend" id="ocCauseLegend"></div><div class="tbl-wrap"><table id="ocCauseTbl"><thead><tr><th>Area</th><th>Mean AQI</th><th>Peak</th><th>Time Poor or worse</th><th style="min-width:200px">Share of time by likely cause</th><th>Main cause when bad</th></tr></thead><tbody></tbody></table></div>
+          <p class="note" id="ocCauseMethod"></p></div>
+        <div class="grid g2" id="ocCauseCards" style="margin-top:14px"></div>
+
+        <div class="psec-h" id="ocReduce"><span class="peyebrow">Ways to reduce AQI</span><h3>Actions, by cause and by severity</h3></div>
+        <div class="grid g2"><div class="pcard"><h3>Graded response (adapt to your local action plan)</h3><div id="ocGraded"></div></div>
+          <div class="pcard"><h3>Recommended actions by cause</h3><div id="ocMeasures"></div></div></div>
+
+        <div class="psec-h" id="ocReports"><span class="peyebrow">Reports</span><h3>Reports for officials</h3>
+          <p class="sub">Zone summary, causes and alert log for the chosen period. Download as a spreadsheet or print / save as PDF.</p></div>
+        <div class="pcard"><div class="toolbar">
+          <label class="f">Period <select id="ocRepHours"><option value="24">Last 24 hours</option><option value="72">Last 3 days</option><option value="168">Last 7 days</option><option value="6">Last 6 hours</option></select></label>
+          <button class="btn btn-primary" id="ocDlZones" type="button">Download zone report (CSV)</button><button class="btn btn-ghost" id="ocDlAlerts" type="button">Download alert log (CSV)</button>
+          <button class="btn btn-ghost" id="ocDlJson" type="button">Download all (JSON)</button><button class="btn btn-ghost" id="ocPrintBtn" type="button">Print / Save as PDF</button></div>
+          <div id="ocRepPreview"></div></div>
+
+        <div class="psec-h" id="ocAccess"><span class="peyebrow">Access</span><h3>Official access requests</h3>
+          <p class="sub">People who asked for an official account without an invite code wait here. Approve only people you recognise.</p></div>
+        <div class="pcard"><div id="ocReqList"><p class="pmuted">Loading...</p></div></div>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <!-- ===================== FOOTER ===================== -->
+  <footer class="foot">
+    <div class="wrap foot-in">
+      <div class="foot-brand">
+        <a class="brand" href="#home"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#5eead4" stroke-width="3"/><path d="M8 27c6 0 6-7 12-7s6 7 12 7 5-4 8-4" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/></svg><span>Aeronex</span></a>
+        <p>Zonal air-quality intelligence for <span data-city="name">Hyderabad</span>.</p>
+      </div>
+      <div><h4>Explore</h4><a href="#live">Live AQI</a><a href="#map">Map</a><a href="#forecast">Forecast</a><a href="#routes">Bus routes</a><a href="#features">Features</a><a href="#how">How it works</a></div>
+      <div><h4>Account</h4><a href="#" data-login="in">Public sign in</a><a href="#" data-login="inoff">Official sign in</a><a href="#" data-login="up">Create account</a><a href="#" id="settingsLink">App settings</a><a href="/docs">API docs</a></div>
+    </div>
+    <div class="wrap foot-bot">
+      <span>&copy; 2026 Aeronex. Prototype &mdash; hardware readings come from the connected ESP32; zone AQI without a backend is a model estimate, indicative and not an official reading.</span>
+      <a href="#home" class="totop">Back to top &uarr;</a>
+    </div>
+  </footer>
+
+  <!-- ===================== SIGN IN / CREATE ACCOUNT ===================== -->
+  <div class="modal" id="loginModal" hidden role="dialog" aria-modal="true" aria-labelledby="lmTitle">
+    <div class="modal-card auth-card">
+      <button class="modal-x" id="lmClose" type="button" aria-label="Close">&times;</button>
+      <div class="modal-brand"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="none" stroke="#5eead4" stroke-width="3"/><path d="M8 27c6 0 6-7 12-7s6 7 12 7 5-4 8-4" fill="none" stroke="#38bdf8" stroke-width="3" stroke-linecap="round"/></svg><span>Aeronex</span></div>
+      <h3 id="lmTitle">Public sign in</h3>
+      <div class="auth-tabs" role="tablist" aria-label="Account">
+        <button type="button" role="tab" class="on" data-tab="in" aria-selected="true">Public sign in</button>
+        <button type="button" role="tab" data-tab="inoff" aria-selected="false">Official sign in</button>
+        <button type="button" role="tab" data-tab="up" aria-selected="false">Create account</button>
+      </div>
+      <p class="auth-note" id="authNote" role="status"></p>
+
+      <!-- 1. public (resident) sign in -->
+      <form id="formIn" autocomplete="on" data-panel="in">
+        <p class="auth-hint" style="margin-top:0">For residents: air-quality alerts, the likely cause and what to do for your area.</p>
+        <label>Username<input id="inUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+        <label>Password<input id="inPass" name="password" type="password" autocomplete="current-password" required></label>
+        <label class="show-pw"><input type="checkbox" data-showpw="inPass"> Show password</label>
+        <p class="err" id="inErr" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+        <p class="demo-fill" id="demoIn" hidden>Demo on this computer: <button type="button" data-fill="public">fill the public demo login</button></p>
+        <p class="auth-hint">No account yet? <a href="#" data-goto="up">Create one</a>. Government official? <a href="#" data-goto="inoff">Official sign in</a>.</p>
+      </form>
+
+      <!-- 2. government official sign in -->
+      <form id="formInOff" autocomplete="on" data-panel="inoff" hidden>
+        <p class="auth-hint" style="margin-top:0">For government officials: control room, traffic-control alerts, causes and reports. Only approved official accounts can sign in here.</p>
+        <label>Username<input id="ioUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+        <label>Password<input id="ioPass" name="password" type="password" autocomplete="current-password" required></label>
+        <label class="show-pw"><input type="checkbox" data-showpw="ioPass"> Show password</label>
+        <p class="err" id="ioErr" role="alert"></p>
+        <button class="btn btn-primary btn-block" type="submit">Sign in as official</button>
+        <p class="demo-fill" id="demoOff" hidden>Demo on this computer: <button type="button" data-fill="official">fill the official demo login</button></p>
+        <p class="auth-hint">Asked for access but cannot sign in? An existing official has to approve you first. New official? <a href="#" data-goto="up" data-role="official">Request an official account</a>.</p>
+      </form>
+
+      <!-- 3. create account: you choose the kind of account -->
+      <form id="formUp" autocomplete="on" data-panel="up" hidden>
+        <fieldset class="role-pick"><legend>I am a</legend>
+          <label class="role-opt"><input type="radio" name="role" value="public" checked><span><b>Resident (public)</b><small>Alerts, likely cause and protection advice. Instant, free.</small></span></label>
+          <label class="role-opt"><input type="radio" name="role" value="official"><span><b>Government official</b><small>Control room and reports. Needs an invite code or approval.</small></span></label>
+        </fieldset>
+        <label>Your name<input id="upName" name="name" autocomplete="name" maxlength="80" required></label>
+        <div id="upOfficial" hidden>
+          <label>Official email<input id="upEmail" type="email" autocomplete="email" maxlength="120"></label>
+          <label>Department / office<input id="upDept" maxlength="120" placeholder="e.g. GHMC Environment wing"></label>
+          <label>Employee ID <small>(optional)</small><input id="upEmp" maxlength="40"></label>
+        </div>
+        <label>Choose a username<input id="upUser" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" minlength="3" maxlength="32" required><small>3-32 characters: letters, digits, dot, dash, underscore</small></label>
+        <label>Password<input id="upPass" name="password" type="password" autocomplete="new-password" minlength="8" required><small>At least 8 characters</small></label>
+        <label>Repeat password<input id="upPass2" type="password" autocomplete="new-password" required></label>
+        <label class="show-pw"><input type="checkbox" data-showpw="upPass,upPass2"> Show passwords</label>
+        <div id="upCodeBox" hidden><label>Invite code <small>(optional: approves you at once)</small><input id="upCode" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"></label>
+          <p class="auth-hint" id="upCodeHint" style="margin:0">Without a code an existing official reviews your request before you can sign in.</p></div>
+        <p class="err" id="upErr" role="alert"></p>
+        <p class="auth-ok" id="upOk" role="status"></p>
+        <button class="btn btn-primary btn-block" id="upSubmit" type="submit">Create account</button>
+        <p class="auth-hint">Already have an account? <a href="#" data-goto="in">Public sign in</a> or <a href="#" data-goto="inoff">Official sign in</a>.</p>
+      </form>
+    </div>
+  </div>
+
+  <!-- shared by the logged-in views: toasts, server settings, printable report -->
+  <div class="pt" id="ptRoot">
+    <dialog id="settings"><form method="dialog"><h3>Server settings</h3>
+      <p class="note">Only needed in the mobile app or when the site is hosted elsewhere. Leave empty to use the server this page came from.</p>
+      <label class="f" style="margin-top:10px">Server address<input type="url" id="apiIn" placeholder="http://192.168.1.20:8000" inputmode="url" autocapitalize="off" autocomplete="off"></label>
+      <div class="toolbar" style="margin-top:12px"><button class="btn btn-primary" id="apiSave" value="save">Save</button><button class="btn btn-ghost" value="cancel">Cancel</button></div></form></dialog>
+    <section id="reportView" aria-hidden="true"></section>
+  </div>
+
+  <!-- ===================== HARDWARE DOCK: sensor readings are always on screen ===================== -->
+  <aside class="hw-dock" id="hwDock" aria-label="Hardware sensor readings" data-roles="admin" hidden>
+    <div class="wrap dock-in">
+      <span class="hw-state off" id="dockState"><i></i><span id="dockTxt">OFFLINE</span></span>
+      <span class="dock-vals" id="dockVals"></span>
+      <button class="btn btn-primary dock-btn" id="dockConnect" type="button">Connect USB</button>
+      <a class="dock-link" href="#hardware">Details</a>
+    </div>
+  </aside>
+
+  <script src="config.js"></script>
+  <script src="city.js"></script>
+  <script src="common.js"></script>
+  <script src="views.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="app.js"></script>
+  <script src="live.js"></script>
+  <script src="explore.js"></script>
+  <script src="routes.js"></script>
+  <script src="twin-data.js"></script>
+  <script src="twin3d.js"></script>
+  <script src="twin.js"></script>
+  <script src="myalerts.js"></script>
+  <script src="control.js"></script>
+</body>
+</html>

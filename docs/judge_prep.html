@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Aeronex - Judge preparation guide</title>
+<style>
+@page { size: A4; margin: 14mm 12mm; }
+* { box-sizing: border-box; }
+body { font-family: "Segoe UI", Arial, sans-serif; color:#1b1b1b; font-size:10.2pt; line-height:1.38; margin:0; }
+h1 { font-size:24pt; margin:0 0 4px; color:#0b5d3b; }
+h2 { font-size:15pt; color:#fff; background:#0b5d3b; padding:6px 10px; margin:20px 0 8px; border-radius:4px; page-break-after:avoid; }
+h3 { font-size:11.5pt; color:#0b5d3b; margin:14px 0 4px; page-break-after:avoid; }
+p { margin:4px 0 8px; }
+.sub { color:#555; margin-bottom:10px; }
+table { border-collapse:collapse; width:100%; margin:6px 0 12px; font-size:9.2pt; }
+th { background:#d8efe3; text-align:left; padding:5px 6px; border:1px solid #9bc9b0; }
+td { padding:4px 6px; border:1px solid #c7d8cf; vertical-align:top; }
+tr { page-break-inside:avoid; }
+tbody tr:nth-child(even) td { background:#f4faf6; }
+code { font-family:Consolas, monospace; font-size:8.8pt; background:#eef3f0; padding:0 3px; border-radius:3px; }
+.note { border-left:4px solid #e0a100; background:#fff8e1; padding:6px 10px; margin:8px 0; page-break-inside:avoid; }
+.good { border-left:4px solid #0b5d3b; background:#eaf6ef; padding:6px 10px; margin:8px 0; page-break-inside:avoid; }
+.flow { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin:8px 0 12px; }
+.box { background:#0b5d3b; color:#fff; padding:6px 9px; border-radius:5px; font-size:9pt; text-align:center; }
+.box.alt { background:#2f7d5b; } .box.dark { background:#1b1b1b; }
+.arr { color:#0b5d3b; font-weight:bold; }
+.qa { page-break-inside:avoid; margin:0 0 7px; }
+.q { font-weight:700; color:#0b3d28; }
+.a { margin:1px 0 0 0; }
+.cover { padding:30mm 0 10mm; page-break-after:always; }
+.cover .tag { color:#0b5d3b; font-weight:700; letter-spacing:2px; }
+.pb { page-break-before:always; }
+ul { margin:3px 0 8px 18px; padding:0; }
+</style></head><body>
+
+<div class="cover">
+<div class="tag">AERONEX</div>
+<h1>Judge preparation guide</h1>
+<div class="sub">Hyderabad zonal air-quality intelligence: sensor node, gateway, backend, analytics and ML, website and dashboard.</div>
+<table>
+<tr><th style="width:30%">Section</th><th>What it answers</th></tr>
+<tr><td>1. Data sources</td><td>Where the training and demo data came from</td></tr>
+<tr><td>2. Architecture</td><td>How a reading travels from sensor to screen; what each component does</td></tr>
+<tr><td>3. ML models and algorithms</td><td>Every model, its algorithm, library, purpose and measured result</td></tr>
+<tr><td>4. Libraries</td><td>Every Python library, grouped, with its job</td></tr>
+<tr><td>5. API keys and secrets</td><td>Every key / secret / credential, and what it protects</td></tr>
+<tr><td>6. Tech stack</td><td>Each technology and why it was chosen</td></tr>
+<tr><td>7. Hardware node</td><td>The ESP32 prototype and what it can and cannot contribute</td></tr>
+<tr><td>8. Questions judges may ask</td><td>About 60 questions with short, honest answers</td></tr>
+<tr><td>9. Numbers cheat sheet and red lines</td><td>What to quote, and what never to claim</td></tr>
+</table>
+<div class="good"><b>One sentence to open with:</b> Aeronex turns low-cost sensor readings into a zone-level air-quality picture: a live indicative AQI, a likely pollution source, an early warning before air turns poor, and a ranking of where action matters most. It is demonstrated end to end on simulated sensors, and one real ESP32 node is wired into the same pipeline.</div>
+<div class="note"><b>The single most important rule:</b> the training and demo data are <b>simulated</b>. Say it first, before a judge asks. Every score in this document is measured on held-out simulated data, so it shows the method works, not that it is accurate on real Hyderabad air.</div>
+</div>
+
+<h2>1. Where the data came from</h2>
+<table>
+<thead><tr><th style="width:20%">Data</th><th style="width:30%">Where it came from</th><th>Real or simulated, and how it is used</th></tr></thead>
+<tbody>
+<tr><td><b>Sensor readings (PM2.5, PM10, MQ gas proxies, temperature, humidity, pressure)</b></td><td>Our own simulator (<code>simulator/</code>): a fleet of 7 fixed nodes in 6 Hyderabad zones plus 4 buses on 3 routes</td><td><b>Simulated.</b> Rush-hour peaks (IST), winter elevation (Nov-Jan x1.4-1.6), monsoon dip, per-zone source profiles, and random episodes of smoke, industrial puffs, traffic jams and dust bursts. The simulator keeps a hidden "ground truth" for each reading that the live system never sees.</td></tr>
+<tr><td><b>ML training set</b></td><td><code>ml/data.py</code> runs the same generator for 365 days at 5-minute resolution</td><td><b>Simulated.</b> About 1.16 million samples saved to <code>data/ml/year.parquet</code>. The hidden truth columns (<code>truth_*</code>) are readable only by training and evaluation code; a test fails if the live worker ever reads them.</td></tr>
+<tr><td><b>Bus routes</b></td><td>OpenStreetMap road network, fetched once with <code>osmnx</code> and cached in <code>simulator/route_cache/</code></td><td><b>Real map geometry</b>, representative corridors between real landmarks. They are not official TSRTC route numbers.</td></tr>
+<tr><td><b>Exposure for the risk ranking</b></td><td>OpenStreetMap through the public Overpass API (<code>ml/risk.py</code>): counts of schools, kindergartens, colleges, hospitals, clinics, nursing homes and buildings within 1.5 km of each zone</td><td><b>Real</b> map data, fetched once and stored in <code>ml/artifacts/exposure.json</code>. A stand-in for population; no census data.</td></tr>
+<tr><td><b>AQI breakpoints</b></td><td>The Indian CPCB National AQI (2014) band tables for PM2.5 and PM10</td><td><b>Published standard.</b> We use the bands exactly as published; the open-ended top bands are anchored at an assumed 500 and 600 ug/m3.</td></tr>
+<tr><td><b>Demo story</b></td><td><code>simulator/scenario.py</code>, <code>tools/demo_data.py</code></td><td><b>Scripted.</b> Morning traffic at MGBSEC and a smoke episode at HITEC around 10:00 IST on a simulated December 2026 day. Deterministic and seeded so the demo is repeatable.</td></tr>
+<tr><td><b>Hardware node readings</b></td><td>One real ESP32-S3 node (MQ-2, MQ-9, MQ-135, DHT11, BMP180) through <code>gateway/serial_bridge.py</code></td><td><b>Real</b> but not used for training. It has no PM sensor, so it does not feed AQI (see section 7).</td></tr>
+</tbody></table>
+<div class="note"><b>If asked "why not real data?"</b> A year of labelled, multi-zone, PM + gas data does not exist for these sites, and the prototype network is not deployed yet. Simulation lets us test the pipeline and the methods against known truth, including drift and pollution sources, which real data cannot give us. The next step is a pilot deployment and field-labelled episodes.</div>
+
+<h2>2. Architecture</h2>
+<h3>The path of one reading</h3>
+<div class="flow">
+<div class="box dark">Sensor node<br>ESP32 / simulator</div><span class="arr">&rarr;</span>
+<div class="box">Gateway<br>store-and-forward</div><span class="arr">&rarr;</span>
+<div class="box">POST /v1/telemetry<br>FastAPI + API key</div><span class="arr">&rarr;</span>
+<div class="box">Validate (Pydantic)<br>dedupe, zone</div><span class="arr">&rarr;</span>
+<div class="box alt">SQLite<br>raw + derived</div><span class="arr">&rarr;</span>
+<div class="box">Worker<br>AQI, rules, ML</div><span class="arr">&rarr;</span>
+<div class="box">Read API<br>role-based</div><span class="arr">&rarr;</span>
+<div class="box dark">Website + Dashboard<br>one port, one login</div>
+</div>
+
+<table>
+<thead><tr><th style="width:17%">Layer</th><th style="width:22%">Folder / file</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><b>Data contract</b></td><td><code>shared/schema.py</code>, <code>shared/zones.py</code></td><td>One versioned JSON format (v1.0) every sender must follow: device ID, sequence number, timestamp, GPS, PM, gas proxies, environment, quality flags. Pydantic rejects unknown fields. A missing measurement is <code>null</code> plus a bit in <code>sensor_flags</code>, never a made-up zero.</td></tr>
+<tr><td><b>Sensing</b></td><td><code>simulator/</code>, <code>firmware/</code></td><td>Simulated fleet (7 fixed + 4 buses) and the real ESP32 sketch. Both emit the same contract.</td></tr>
+<tr><td><b>Gateway</b></td><td><code>simulator/gateway.py</code>, <code>gateway/serial_bridge.py</code></td><td>Sends packets with an <code>X-API-Key</code>. 2xx or 409 = delivered; other 4xx = rejected, not retried; 5xx or no connection = buffered and resent oldest-first. The serial bridge also averages the node's readings over 30 s and saves sequence numbers.</td></tr>
+<tr><td><b>Ingest</b></td><td><code>backend/ingest.py</code>, <code>routers/telemetry.py</code></td><td>Validates, de-duplicates on (device_id, sequence), resolves the zone (GPS inside a zone's radius; fixed node uses its home zone; bus uses its last known zone), writes the raw row and a typed row, and pushes a WebSocket summary.</td></tr>
+<tr><td><b>Storage</b></td><td><code>backend/models.py</code>, Alembic migrations, SQLite</td><td>Raw measurements are never modified. Derived tables hold AQI, events, source hypotheses, forecasts, insights, accounts. Portable SQL types, so PostgreSQL is a configuration change.</td></tr>
+<tr><td><b>Analytics worker</b></td><td><code>worker/</code></td><td>Runs on a schedule (15 s live, 60 s default) with APScheduler. Per zone: smoothed PM, CPCB AQI, anomaly detection (rolling median / MAD), source hypothesis (transparent rules), events, rule-based forecast. Writes only derived rows.</td></tr>
+<tr><td><b>ML add-on</b></td><td><code>worker/ml_runtime.py</code>, <code>ml/</code></td><td>Loads trained models once from <code>ml/artifacts/</code> and adds learned forecast, early warning, source classifier and Isolation Forest score. It is fail-safe: a missing model or an exception never affects AQI or events.</td></tr>
+<tr><td><b>Backend API</b></td><td><code>backend/app.py</code>, <code>routers/*</code></td><td>FastAPI. Public summary for the website, role-based read API (zones, devices, events, forecasts, insights, heatmap), auth, WebSocket, and a reverse proxy to the dashboard.</td></tr>
+<tr><td><b>Auth</b></td><td><code>backend/auth.py</code></td><td>Salted scrypt password hashes, HMAC-SHA256 signed token (8 h) in an HttpOnly cookie shared by the site and the dashboard. Two roles: <b>public</b> and <b>official</b>. Five wrong passwords lock a username for five minutes.</td></tr>
+<tr><td><b>Website</b></td><td><code>site/</code></td><td>Plain HTML / CSS / JS landing page with animation, live public stats and the login. Served by the backend at <code>/</code>.</td></tr>
+<tr><td><b>Dashboard</b></td><td><code>dashboard/</code></td><td>Streamlit app with 11 screens, themed to match the website. Reached at <code>/app/</code> through the backend proxy (HTTP and WebSocket), so there is one origin and one port (8000).</td></tr>
+<tr><td><b>Operations</b></td><td><code>tools/run_demo.py</code>, <code>infra/*.ps1</code></td><td>One-command start, seeded dataset and snapshot, supervisor that restarts crashed components, crash-recovery test, integrity checker, screenshot capture.</td></tr>
+</tbody></table>
+
+<h3>What each role sees</h3>
+<table>
+<thead><tr><th style="width:18%">Account</th><th>Screens</th></tr></thead>
+<tbody>
+<tr><td><b>public</b></td><td>Overview, Live map, City heatmap, Zone detail, Forecast, Trends</td></tr>
+<tr><td><b>official</b></td><td>All 11: the six above plus Source insight, Risk and hotspots, Node health, Events, Accounts</td></tr>
+</tbody></table>
+<p>Demo credentials are generated on each machine and saved in <code>data/demo/credentials.txt</code>. They are not shared between machines.</p>
+
+<h3>Resilience, in one table</h3>
+<table>
+<thead><tr><th style="width:28%">Failure</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Backend down for 15-25 s</td><td>Gateway buffers and resends in order; duplicate-proof by (device_id, sequence). Crash test: 0 lost, 0 duplicated.</td></tr>
+<tr><td>A process dies</td><td>The supervisor restarts the backend, worker and dashboard.</td></tr>
+<tr><td>A sensor fails</td><td>Value is <code>null</code> with a flag bit; the worker keeps going on the rest.</td></tr>
+<tr><td>A node stops sending</td><td>Marked offline after 5 min; a zone with no fresh data is flagged stale.</td></tr>
+<tr><td>ML model missing or throws</td><td>Skipped; rule-based AQI, events and forecast are unaffected.</td></tr>
+<tr><td>No internet</td><td>Everything runs; models, route cache and exposure data are in the repo. Only the dashboard's map tiles need internet and it falls back.</td></tr>
+</tbody></table>
+
+<h2 class="pb">3. ML models and algorithms</h2>
+<p>Eight analytics / ML features sit on top of the rule-based pipeline. Items 5 (scenario simulation) and 6 (cleanest route) are <b>not</b> built. All scores are on held-out blocks of the simulated year.</p>
+<table>
+<thead><tr><th style="width:3%">#</th><th style="width:15%">Feature</th><th style="width:20%">Model / algorithm</th><th style="width:13%">Library</th><th style="width:21%">Key settings</th><th>Measured result (simulated, held out)</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><b>City heatmap</b> (AQI between sensors)</td><td>Gaussian-process regression (kriging) with RBF + noise kernel, versus inverse-distance weighting; an "auto" selector picks the lower leave-one-out error</td><td>scikit-learn (<code>GaussianProcessRegressor</code>), numpy</td><td>ConstantKernel x RBF + WhiteKernel, fitted per snapshot; 36 x 36 grid; uncertainty grows away from sensors</td><td>Leave-one-node-out MAE: auto 26.7, IDW 27.1, GP 30.1, city mean 31.1. GP does <b>not</b> clearly beat IDW; GP 95% intervals cover about 75% (over-confident).</td></tr>
+<tr><td>2</td><td><b>AQI forecast</b></td><td>Gradient-boosted trees (histogram-based), one model per horizon, predicting the residual to the better of persistence / same-time-of-day climatology; split-conformal 80% intervals</td><td>scikit-learn (<code>HistGradientBoostingRegressor</code>), joblib, pandas</td><td>Horizons 15 min, 30 min, 1 h, 6 h, 24 h, 72 h; 250 iterations, learning rate 0.08, 31 leaves; AQI lags, node temp / RH / pressure, calendar</td><td>Skill vs best baseline: +36% (15 min), +27% (30 min), +23% (1 h), +13% (6 h), +10% (24 h), +5% (72 h). 80% interval coverage 75-81%.</td></tr>
+<tr><td>3a</td><td><b>Persistent hotspots</b></td><td>DBSCAN clustering of recurring high-AQI cells, haversine distance</td><td>scikit-learn (<code>DBSCAN</code>)</td><td>eps 450 m, min_samples 1, over 12 months of GPS-located readings</td><td>4 persistent clusters; top-2 found (IDAPASH, SANATH) equal the true top-2.</td></tr>
+<tr><td>3b</td><td><b>Anomaly score</b></td><td>Isolation Forest next to the statistical detector (rolling median / MAD)</td><td>scikit-learn (<code>IsolationForest</code>)</td><td>200 trees, contamination 0.01</td><td>Smoke episodes detected: IF 85.1% vs statistical 71.6%; precision 42.2% vs 18.3%; false alerts per week 16.5 vs 43.4.</td></tr>
+<tr><td>4</td><td><b>Pollution source</b></td><td>Trained classifier (traffic / dust / smoke / industrial / background) shown beside the transparent rule set</td><td>scikit-learn (<code>HistGradientBoostingClassifier</code>)</td><td>200 iterations, learning rate 0.08, 31 leaves, min 60 samples per leaf, L2 = 1.0; features: PM level and ratio, MQ-2/9/135 rise over each device's own baseline, hour</td><td>4-class accuracy 98.9% (rules 42.9%). PM-only ablation 97.8%. Leave-one-zone-out 78-99%. <b>Mostly learns simulator structure.</b></td></tr>
+<tr><td>7</td><td><b>Sensor trust / drift</b></td><td>Rolling robust (Huber) regression of each bus against nearby fixed nodes (co-location calibration)</td><td>scikit-learn (<code>HuberRegressor</code>)</td><td>epsilon 1.35; fitted daily on the previous 30 days only</td><td>Injected drift: error 65.2% to 10.2% and 28.0% to 10.1%; controls unchanged at about 10%. 66,375 co-location pairs.</td></tr>
+<tr><td>8</td><td><b>Risk ranking</b></td><td>Transparent formula, not a trained model: (0.7 x AQI/300 + 0.3 x P(very poor in 3 h)) x (0.5 + 0.5 x exposure index)</td><td>pandas, numpy; OpenStreetMap via Overpass</td><td>Exposure = schools, hospitals, clinics, buildings within 1.5 km</td><td>Qualitative ranking; no census data.</td></tr>
+<tr><td>9</td><td><b>Early warning</b></td><td>Gradient-boosted classifier: probability that AQI exceeds 200 or 300 within the next 3 h. Alert threshold chosen on validation blocks only. The "very poor" case creates an <code>early_warning</code> event.</td><td>scikit-learn (<code>HistGradientBoostingClassifier</code>)</td><td>250 iterations, learning rate 0.08, 31 leaves, min 60 samples per leaf</td><td>ROC-AUC 0.966 (>200) and 0.959 (>300). Onset-only F1 0.64 / 0.58 versus 0.00 for a persistence rule. No push notifications.</td></tr>
+<tr><td>10</td><td><b>Trends and seasonality</b></td><td>STL decomposition (weekly, plus annual with at least 2 years of data), Mann-Kendall trend test and Theil-Sen slope; year-over-year comparison with bootstrap confidence interval</td><td>statsmodels (<code>STL</code>), scipy (<code>kendalltau</code>, <code>theilslopes</code>)</td><td>Robust STL; trend flagged "not identifiable" under 2 years</td><td>Injected decline of -26.8% recovered as -22.9% (95% CI -29.9% to -17.2%). STL alone reacted too slowly, so we use year-over-year for impact.</td></tr>
+</tbody></table>
+
+<h3>Rule-based (non-ML) analytics</h3>
+<table>
+<thead><tr><th style="width:20%">Piece</th><th style="width:30%">Method</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><b>AQI</b></td><td>CPCB sub-index interpolation for PM2.5 and PM10; AQI is the maximum sub-index</td><td>PM only, from a short rolling mean, labelled "indicative". Never uses the gas sensors.</td></tr>
+<tr><td><b>Anomaly detection</b></td><td>Time-of-day baseline with rolling median and MAD</td><td>Explainable; kept alongside the Isolation Forest.</td></tr>
+<tr><td><b>Source hypothesis</b></td><td>Scores for traffic, dust and smoke from the PM10/PM2.5 ratio, the rise of MQ-9 / MQ-2 / MQ-135 above each device's own quiet baseline, PM elevation, rush hour and a small zone prior</td><td>A label needs a score of at least 0.35 and a 0.10 lead; otherwise "insufficient evidence". Every number is exposed in the API.</td></tr>
+<tr><td><b>Rule-based forecast</b></td><td>Baselines used as fallback and as the reference the ML must beat</td><td>Persistence, trend, climatology.</td></tr>
+</tbody></table>
+
+<div class="good"><b>How the data was split (be ready for "data leakage?"):</b> repeating 40-day cycles, days 0-21 train, 26-28 validation, 33-36 test, with gaps of at least 3 days, so every season appears in every role and no label window crosses a boundary. Features use only information available at the forecast origin, and a test checks that changing future data does not change today's features.</div>
+
+<h2 class="pb">4. Libraries used</h2>
+<table>
+<thead><tr><th style="width:20%">Group</th><th style="width:22%">Library</th><th>Used for</th></tr></thead>
+<tbody>
+<tr><td rowspan="6"><b>Backend</b></td><td>FastAPI</td><td>REST API, WebSocket, dependency-injected auth</td></tr>
+<tr><td>Uvicorn</td><td>ASGI server that runs FastAPI</td></tr>
+<tr><td>Pydantic v2</td><td>Data-contract validation (<code>extra=forbid</code>, nullable fields)</td></tr>
+<tr><td>SQLAlchemy 2</td><td>ORM and portable database access</td></tr>
+<tr><td>Alembic</td><td>Database migrations</td></tr>
+<tr><td>httpx, websockets</td><td>Proxying the dashboard (HTTP and WebSocket) through the backend</td></tr>
+<tr><td rowspan="3"><b>Worker</b></td><td>APScheduler</td><td>Runs the analytics every 15-60 s</td></tr>
+<tr><td>pandas, numpy</td><td>Time series windows, rolling statistics, feature building</td></tr>
+<tr><td>python-dotenv</td><td>Reads settings from the environment</td></tr>
+<tr><td rowspan="5"><b>ML</b></td><td>scikit-learn</td><td>Gradient boosting, Isolation Forest, DBSCAN, Gaussian process, Huber regression</td></tr>
+<tr><td>statsmodels</td><td>STL decomposition</td></tr>
+<tr><td>scipy</td><td>Mann-Kendall (Kendall tau), Theil-Sen slope, numerics</td></tr>
+<tr><td>joblib</td><td>Saving and loading trained models</td></tr>
+<tr><td>pyarrow</td><td>Parquet files for the 1.16 M-row training set</td></tr>
+<tr><td rowspan="3"><b>Dashboard</b></td><td>Streamlit</td><td>The 11 dashboard screens</td></tr>
+<tr><td>Folium, streamlit-folium</td><td>Live map and heatmap overlays on OpenStreetMap tiles</td></tr>
+<tr><td>requests</td><td>Dashboard to backend API calls</td></tr>
+<tr><td rowspan="3"><b>Data / hardware</b></td><td>osmnx</td><td>Fetch road geometry for bus routes (simulator, once)</td></tr>
+<tr><td>pyserial</td><td>Read the ESP32 over USB (<code>gateway/serial_bridge.py</code>)</td></tr>
+<tr><td>Python standard library</td><td><code>hashlib.scrypt</code>, <code>hmac</code> for passwords and tokens (no extra auth package)</td></tr>
+<tr><td><b>Testing</b></td><td>pytest</td><td>189 automated tests (contract, ingest, worker, ML, auth, hardware bridge)</td></tr>
+<tr><td><b>Website</b></td><td>No framework</td><td>Plain HTML, CSS and JavaScript (<code>site/</code>), so it loads fast and needs no build step</td></tr>
+</tbody></table>
+
+<h2>5. API keys, secrets and credentials</h2>
+<div class="good"><b>No third-party paid or private API key is used.</b> OpenStreetMap, Overpass and the tile server need no key. There is no cloud account, no SMS or email provider and no AI-service call at run time. The only keys are our own, listed here.</div>
+<table>
+<thead><tr><th style="width:21%">Name</th><th style="width:27%">What it is</th><th style="width:26%">Protects / used for</th><th>Where set, and notes</th></tr></thead>
+<tbody>
+<tr><td><code>X-API-Key</code> (<code>AIRDNA_API_KEY</code>)</td><td>Shared gateway key sent with every telemetry POST. Default <code>dev-key</code>.</td><td>Only gateways may write sensor data (<code>POST /v1/telemetry</code>)</td><td>Environment variable on backend, simulator and bridge. <b>The default is for development; a deployment must change it.</b></td></tr>
+<tr><td><code>AIRDNA_AUTH_SECRET</code></td><td>Server-side signing secret</td><td>Signs login tokens (HMAC-SHA256) so they cannot be forged</td><td>Random per process if unset (sessions end on restart). The demo stores one in <code>data/demo/credentials.json</code> so restarts keep logins valid.</td></tr>
+<tr><td>Session token / cookie <code>aeronex_token</code></td><td>Signed token, 8 h lifetime (<code>AIRDNA_TOKEN_TTL_S</code>)</td><td>Proves a user is signed in, with their role</td><td>HttpOnly, SameSite cookie, shared by the site and dashboard because they share one origin.</td></tr>
+<tr><td>User passwords</td><td><code>public.demo</code> and <code>official.demo</code></td><td>Public versus official access</td><td>Salted scrypt hashes in the database. Random passwords generated per machine into <code>data/demo/credentials.txt</code> (git-ignored).</td></tr>
+<tr><td><code>AIRDNA_REQUIRE_AUTH</code></td><td>Switch, not a key</td><td>Makes the read API demand a login</td><td>Off in local development, on in the demo.</td></tr>
+<tr><td><code>AIRDNA_ALLOW_SIGNUP</code></td><td>Switch</td><td>Public sign-up creates a <b>public</b> role only; officials are created by an administrator tool (<code>tools/create_user.py</code>)</td><td>On by default.</td></tr>
+<tr><td><code>AIRDNA_DATABASE_URL</code></td><td>Database connection string</td><td>Which database to use (SQLite today, PostgreSQL later)</td><td>Would contain credentials if PostgreSQL is used.</td></tr>
+<tr><td>Other settings</td><td><code>AIRDNA_BACKEND_URL</code>, <code>AIRDNA_DASHBOARD_UPSTREAM</code>, <code>AIRDNA_WORKER_INTERVAL_S</code>, <code>AIRDNA_OFFLINE_AFTER_S</code>, <code>AIRDNA_ML_INTERVAL_MIN</code>, <code>AIRDNA_AUTOREFRESH_S</code></td><td>Addresses and timings, not secrets</td><td>Set by the launchers.</td></tr>
+</tbody></table>
+<p>Honest weakness: <code>dev-key</code> is a default and lockout counters reset on restart. A production system would use per-gateway keys, HTTPS, a stronger password policy and persistent lockout.</p>
+
+<h2 class="pb">6. Tech stack: what each piece is for and why</h2>
+<table>
+<thead><tr><th style="width:15%">Layer</th><th style="width:19%">Technology</th><th style="width:30%">Use in Aeronex</th><th>Why this choice</th></tr></thead>
+<tbody>
+<tr><td>Sensing</td><td>ESP32-S3, MQ-2 / MQ-9 / MQ-135, DHT11, BMP180, SSD1306 OLED</td><td>The prototype node reads gas proxies, temperature, humidity and pressure, logs to flash and shows values on the OLED</td><td>Cheap, widely available, matches the low-cost-network idea.</td></tr>
+<tr><td>Transport</td><td>USB serial now; LoRa gateway planned</td><td>Node to gateway</td><td>The simulator and bridge post the same JSON, so swapping the link changes nothing downstream.</td></tr>
+<tr><td>Data format</td><td>JSON, Pydantic contract v1.0</td><td>One schema for simulator, hardware and backend</td><td>Prevents "works on my sensor" drift; unknown fields are rejected.</td></tr>
+<tr><td>API</td><td>FastAPI + Uvicorn</td><td>Ingest, read API, WebSocket, proxy</td><td>Fast, typed, automatic API docs at <code>/docs</code>.</td></tr>
+<tr><td>Database</td><td>SQLite + SQLAlchemy + Alembic</td><td>Raw and derived tables</td><td>Zero setup for a demo; portable types so PostgreSQL is a configuration change.</td></tr>
+<tr><td>Scheduler</td><td>APScheduler</td><td>Runs the worker on a timer</td><td>Simple in-process scheduling, no message queue needed at this scale.</td></tr>
+<tr><td>Analytics</td><td>pandas, numpy, scipy, statsmodels</td><td>Windows, baselines, AQI, trends</td><td>Standard, well understood, easy to audit.</td></tr>
+<tr><td>ML</td><td>scikit-learn (histogram gradient boosting, Isolation Forest, DBSCAN, GP, Huber)</td><td>Forecast, warning, source, anomalies, hotspots, interpolation, drift</td><td>Small tabular data: trees match or beat deep models, train in minutes on a laptop, and are easier to explain.</td></tr>
+<tr><td>Model storage</td><td>joblib files in <code>ml/artifacts/</code></td><td>Trained models loaded once at start</td><td>Models are in the repo, so a fresh clone needs no training or internet.</td></tr>
+<tr><td>Dashboard</td><td>Streamlit + Folium</td><td>11 analytical screens and maps</td><td>Builds analytics screens in Python right beside the models.</td></tr>
+<tr><td>Website</td><td>HTML, CSS, JS</td><td>Landing page, live public stats, login</td><td>Full design freedom and no build step.</td></tr>
+<tr><td>One site</td><td>Reverse proxy in the backend (<code>backend/proxy.py</code>)</td><td>Website at <code>/</code>, dashboard at <code>/app/</code>, both on port 8000</td><td>Single origin, so one login cookie works for both.</td></tr>
+<tr><td>Security</td><td>scrypt, HMAC tokens, HttpOnly cookies (standard library)</td><td>Accounts and sessions</td><td>No extra dependencies; well-known primitives.</td></tr>
+<tr><td>Maps</td><td>OpenStreetMap, osmnx, Overpass</td><td>Bus routes, exposure counts, map tiles</td><td>Free, open, no key.</td></tr>
+<tr><td>Operations</td><td>PowerShell and Python launchers, supervisor</td><td>One-command start and stop, auto-restart, crash test, integrity check</td><td>Repeatable demo and provable data integrity.</td></tr>
+<tr><td>Testing</td><td>pytest</td><td>189 tests</td><td>Includes a guard that the live worker never reads simulator ground truth.</td></tr>
+</tbody></table>
+
+<h2>7. The hardware node (ESP32-S3)</h2>
+<table>
+<thead><tr><th style="width:30%">Item</th><th>Detail</th></tr></thead>
+<tbody>
+<tr><td>Sensors</td><td>MQ-135, MQ-2, MQ-9 (gas proxy counts, 12-bit ADC); DHT11 (temperature, humidity); BMP180 (temperature, pressure); two thermistors (shown on the OLED and serial report only)</td></tr>
+<tr><td>Output</td><td>Serial line <code>CSV_DATA,millis,mq135,mq2,mq9,dhtT,dhtRH,bmpT,hPa,alt</code> every 2 s, OLED pages, CSV log on flash (LittleFS)</td></tr>
+<tr><td>Bridge</td><td><code>gateway/serial_bridge.py</code>: averages 30 s windows, maps to the contract, posts to the backend, buffers if the backend is down, saves sequence numbers</td></tr>
+<tr><td>Feedback</td><td>The bridge sends <code>MODE,warning</code> to the node while its zone AQI is above 300 (back to normal below 270); the OLED header shows <code>!WARN</code></td></tr>
+<tr><td>Device ID</td><td><code>ZONE_HITEC_90</code> (zone code decides placement)</td></tr>
+<tr><td><b>Cannot do</b></td><td>No PM sensor, so it cannot feed AQI, forecast, source or heatmap (all PM-based). No GPS (placed by zone). No clock (PC time is used). Thermistors are not forwarded. MQ sensors are uncalibrated and need a 24-48 h burn-in.</td></tr>
+<tr><td>Verified</td><td>33 automated tests, a synthetic node, and a real pyserial loopback port. <b>Not yet tested on a physical COM port.</b> Adding a PMS5003 or SDS011 would let the node feed AQI with no other change.</td></tr>
+</tbody></table>
+
+<h2 class="pb">8. Questions judges may ask</h2>
+
+<h3>A. Data and honesty</h3>
+<div class="qa"><div class="q">Is this real data?</div><div class="a">No, the sensor data is simulated with the real data format and a hidden ground truth. The bus routes and exposure counts are real OpenStreetMap data. One real ESP32 node is integrated but does not feed AQI because it has no PM sensor.</div></div>
+<div class="qa"><div class="q">Then how do you know it will work on real air?</div><div class="a">We do not claim that. We show that each method works end to end and beats simple baselines on held-out data. The next step is a pilot with a reference monitor and labelled episodes.</div></div>
+<div class="qa"><div class="q">Why didn't you collect real data?</div><div class="a">No multi-zone, labelled PM + gas dataset exists for these sites, and the network is not deployed. Simulation also gives ground truth for sources and drift, which real data cannot.</div></div>
+<div class="qa"><div class="q">How realistic is the simulator?</div><div class="a">It models rush-hour peaks, seasonal winter elevation, monsoon dip, per-zone source profiles and random smoke, dust, jam and industrial episodes, plus faults such as dropouts, reboots, duplicates and bad packets. It is regular, which is why some scores are high.</div></div>
+<div class="qa"><div class="q">Is there any data leakage between training and test?</div><div class="a">Time-blocked splits with at least 3-day gaps, features built from the past only, thresholds chosen on validation, and a test that the live worker never reads ground-truth columns.</div></div>
+
+<h3>B. Machine learning</h3>
+<div class="qa"><div class="q">Which models did you use?</div><div class="a">Gradient-boosted trees (forecast, early warning, source classifier), Isolation Forest (anomalies), DBSCAN (hotspots), Gaussian-process kriging with inverse-distance weighting (heatmap), Huber regression (drift), STL with Mann-Kendall and Theil-Sen (trends). All in scikit-learn, statsmodels and scipy.</div></div>
+<div class="qa"><div class="q">Why no deep learning (LSTM / Transformer)?</div><div class="a">The data is small, tabular and simulated. Gradient boosting is strong on that, trains in minutes, needs fewer assumptions and is easier to explain. Deep models would add complexity without evidence of benefit here.</div></div>
+<div class="qa"><div class="q">Source attribution is 98.9% accurate. Is that believable?</div><div class="a">It is real on simulator labels but it overstates reality. A PM-only model still gets 97.8%, so the classifier mostly learns the simulator's time, zone and level structure. Leave-one-zone-out is 78-99%. Real use needs field-labelled episodes.</div></div>
+<div class="qa"><div class="q">Why show the rules next to the classifier?</div><div class="a">On the scripted HITEC smoke event the rules say "probable smoke" and the classifier says "traffic", because it never saw that pattern. We show disagreement on purpose; transparent rules are the safety net against out-of-distribution events.</div></div>
+<div class="qa"><div class="q">How do you know the forecast isn't just copying the present?</div><div class="a">It is scored against persistence, linear trend and time-of-day climatology. It beats the best at every horizon: +36% at 15 min down to +5% at 72 h. The long-horizon skill is small and mostly the daily pattern.</div></div>
+<div class="qa"><div class="q">What are the prediction intervals?</div><div class="a">Split-conformal 80% intervals computed from validation residuals. Measured coverage is 75-81%, close to the nominal 80%.</div></div>
+<div class="qa"><div class="q">What does the early warning actually do?</div><div class="a">It gives the probability that AQI will exceed 200 or 300 within 3 hours. AUC is about 0.96. Before the crossing its F1 is 0.64 (poor) and 0.58 (very poor), where a persistence rule scores 0.00. It raises dashboard events; there are no push notifications yet.</div></div>
+<div class="qa"><div class="q">Does kriging beat a simple method?</div><div class="a">Not clearly on our field. IDW has MAE 27.1 versus GP 30.1, so the service picks whichever has the lower leave-one-out error per snapshot (26.7). With 11 sensors in 6 separate zones there is little spatial structure to learn, and GP intervals are over-confident (about 75% coverage for a 95% nominal level).</div></div>
+<div class="qa"><div class="q">What is "uncertainty" on the heatmap?</div><div class="a">The expected error at each point. It is small near a sensor and grows far from all sensors, which is the honest answer where nothing is measured.</div></div>
+<div class="qa"><div class="q">How does drift calibration work and how did you test it?</div><div class="a">Each bus is compared with nearby fixed nodes and a robust Huber fit corrects its gain daily from the previous 30 days. We tested it by injecting drift, since simulated sensors do not drift: error fell from 65% to 10% and 28% to 10%. It gives network consistency, not absolute accuracy, because fixed nodes are low-cost too.</div></div>
+<div class="qa"><div class="q">Why STL and Mann-Kendall?</div><div class="a">STL separates trend, weekly pattern and noise robustly. Mann-Kendall with Theil-Sen tests for a monotonic trend without assuming normality. With under 2 years the trend cannot be separated from the annual cycle, and we flag that. For impact after an intervention we use year-over-year with a bootstrap interval, which recovered -22.9% of a true -26.8%.</div></div>
+<div class="qa"><div class="q">How do you avoid false alarms from the anomaly detector?</div><div class="a">We run two detectors. The Isolation Forest found 85% of smoke episodes with 42% precision and 16.5 false alerts a week, against 72%, 18% and 43.4 for the statistical one. Many "false" alerts are real jams or dust events that were not smoke.</div></div>
+<div class="qa"><div class="q">Is the risk ranking machine learning?</div><div class="a">No. It is a transparent formula: air quality now and outlook, weighted by exposure of schools, hospitals, clinics and buildings from OpenStreetMap. We kept it simple so an official can see why a zone ranks high.</div></div>
+<div class="qa"><div class="q">How are the models retrained?</div><div class="a"><code>python -m ml.data generate --days 365</code> then <code>python -m ml.train_all</code>, about 40 minutes on a laptop. Individual models retrain separately. Trained models are committed, so a fresh clone needs no training.</div></div>
+
+<h3>C. AQI and sensors</h3>
+<div class="qa"><div class="q">Is your AQI the official AQI?</div><div class="a">No, it is an indicative PM-only AQI using the CPCB breakpoints on a short rolling mean. The official index averages 24 hours and needs at least three pollutants. The dashboard labels this everywhere.</div></div>
+<div class="qa"><div class="q">Why are the gas readings "proxies"?</div><div class="a">MQ sensors are uncalibrated and sensitive to temperature and humidity. They help tell sources apart but we never convert them to ppm and never use them in AQI.</div></div>
+<div class="qa"><div class="q">Which PM sensor do the simulated nodes represent?</div><div class="a">Low-cost optical PM sensors (PMS5003 / SDS011 class). They need calibration against a reference station, which is a stated next step.</div></div>
+<div class="qa"><div class="q">What if a sensor returns garbage or nothing?</div><div class="a">The reading becomes <code>null</code> with a flag bit. We never invent a zero. The worker uses what is valid and lowers confidence.</div></div>
+<div class="qa"><div class="q">What does "insufficient evidence" and its confidence mean?</div><div class="a">If no rule scores 0.35 or leads by 0.10, the label is insufficient evidence and its confidence means "confidence that no rule fits", which is 1 minus the best score. It is not confidence in a source.</div></div>
+<div class="qa"><div class="q">Why is there no industrial label in the rules?</div><div class="a">The rule set has three signatures. Industrial emissions surface as smoke / combustion when MQ-2 and MQ-135 rise together. The trained classifier separates industrial as a fifth class.</div></div>
+
+<h3>D. Architecture and engineering</h3>
+<div class="qa"><div class="q">Walk me through one reading.</div><div class="a">Node makes a payload with ID, sequence, time, PM, gas, environment and flags. The gateway posts it with an API key. The backend validates, de-duplicates, assigns a zone and stores it. The worker computes AQI, anomalies, source, forecast and ML outputs on a schedule. The API serves them by role to the website and dashboard.</div></div>
+<div class="qa"><div class="q">What if the network drops?</div><div class="a">The gateway buffers and resends oldest-first. The database rejects duplicates by (device_id, sequence), so resends are safe. Crash test with 15-25 s outages: nothing lost, nothing duplicated.</div></div>
+<div class="qa"><div class="q">How do you prove nothing was lost?</div><div class="a"><code>tools/check_integrity.py</code> checks contiguous sequences per device before and after an outage, and the crash test compares database rows with what the gateway reports delivered.</div></div>
+<div class="qa"><div class="q">Why a raw table and derived tables?</div><div class="a">Raw data is never modified, so every result can be recomputed and audited, and a bad algorithm cannot corrupt the evidence.</div></div>
+<div class="qa"><div class="q">Why SQLite?</div><div class="a">Zero-setup for a demo. The code uses portable types and Alembic migrations, so PostgreSQL is a configuration change.</div></div>
+<div class="qa"><div class="q">Can it scale?</div><div class="a">The design scales by moving to PostgreSQL and running the worker per zone group. We have not load-tested beyond the simulated fleet of 11 devices and will not claim more.</div></div>
+<div class="qa"><div class="q">Why Streamlit for the dashboard and plain HTML for the website?</div><div class="a">Streamlit gets analytics screens built quickly beside the Python models. The public page needs full design control, so it is plain HTML. A proxy puts both on one port with one login.</div></div>
+<div class="qa"><div class="q">Why a proxy instead of two ports?</div><div class="a">One origin means one cookie and one login, no cross-origin problems, and a single URL to share.</div></div>
+<div class="qa"><div class="q">How do devices get zones?</div><div class="a">GPS inside a zone's radius decides; a fixed node uses its home zone from its ID; a bus with no fix uses its last known zone.</div></div>
+<div class="qa"><div class="q">How is the device ID validated?</div><div class="a">Regex <code>^(ZONE|BUS)_[A-Z0-9]{1,12}_\d{2,3}$</code>, for example <code>ZONE_HITEC_90</code>.</div></div>
+<div class="qa"><div class="q">How did you test it?</div><div class="a">189 automated tests: contract, ingest, de-duplication, worker, each ML module, auth and hardware bridge, plus end-to-end demo runs, a crash-recovery test and an integrity checker.</div></div>
+<div class="qa"><div class="q">How does the demo stay repeatable?</div><div class="a">The dataset is seeded and deterministic, the database is snapshotted, and there is a replay mode that loads the whole story instantly if the live feed fails.</div></div>
+
+<h3>E. Security and privacy</h3>
+<div class="qa"><div class="q">How are passwords stored?</div><div class="a">Salted scrypt hashes. Sessions are HMAC-signed tokens in HttpOnly, SameSite cookies, valid for 8 hours.</div></div>
+<div class="qa"><div class="q">Can a citizen become an official?</div><div class="a">No. Public sign-up creates only the public role; official accounts are created by an administrator tool.</div></div>
+<div class="qa"><div class="q">What stops brute force?</div><div class="a">Five wrong passwords lock the username for five minutes, and wrong username and wrong password give the same message. It is a prototype: counters reset on restart.</div></div>
+<div class="qa"><div class="q">Which API keys do you use?</div><div class="a">Only our own: the gateway key that lets devices post data, and the secret that signs login tokens. No third-party service needs a key.</div></div>
+<div class="qa"><div class="q">What personal data do you collect?</div><div class="a">Only usernames and password hashes. Sensor data is environmental. Buses carry GPS, but only for zone placement.</div></div>
+<div class="qa"><div class="q">What would production need?</div><div class="a">HTTPS, per-device keys, persistent rate limits, password policy, PostgreSQL and monitoring.</div></div>
+
+<h3>F. Hardware</h3>
+<div class="qa"><div class="q">What does the real node measure and send?</div><div class="a">MQ-135, MQ-2, MQ-9 gas proxies, temperature, humidity and pressure, sent as 30-second averages through a serial bridge. It appears on Node health as <code>ZONE_HITEC_90</code>.</div></div>
+<div class="qa"><div class="q">Why doesn't the real node feed AQI?</div><div class="a">It has no particulate sensor, and AQI is PM-based. We send PM as unavailable rather than faking it. Adding a PMS5003 or SDS011 fixes this with no backend change.</div></div>
+<div class="qa"><div class="q">Why does the node have no GPS and no clock?</div><div class="a">The prototype omitted them. Position comes from the zone in its ID (or surveyed coordinates), and time comes from the gateway PC.</div></div>
+<div class="qa"><div class="q">Is the hardware tested end to end?</div><div class="a">With a synthetic node, a replay and a pyserial loopback port, all passing. Not yet on a physical COM port in our environment, so run it once on the day before demoing.</div></div>
+<div class="qa"><div class="q">What does the MODE command do?</div><div class="a">The gateway tells the node when its zone is in a severe state and the OLED header shows a warning marker. There is no buzzer or LED actuator yet.</div></div>
+<div class="qa"><div class="q">The thermistors?</div><div class="a">They are on the node's display but not forwarded, since the data contract has no field for them. Adding a field is a small, versioned change.</div></div>
+
+<h3>G. Novelty, impact and the future</h3>
+<div class="qa"><div class="q">What is unique here?</div><div class="a">Five things together: zone-level indicative AQI from a mixed fixed and bus network; source hypotheses combining PM with gas proxies, both rules and learned; a probability-based early warning that scores before the crossing; honest uncertainty on maps; and a rigorous data pipeline that survives outages without loss.</div></div>
+<div class="qa"><div class="q">How is this different from existing air apps?</div><div class="a">Most show a city AQI from a few reference stations. We add street-level zones from low-cost nodes and buses, a likely cause, an outlook, and a ranking of where vulnerable people are most exposed.</div></div>
+<div class="qa"><div class="q">Who uses it?</div><div class="a">Citizens see zone AQI, forecasts and trends. Officials additionally see the likely source, risk ranking, events, node health and accounts.</div></div>
+<div class="qa"><div class="q">How would this change decisions?</div><div class="a">An early warning gives schools and hospitals lead time, source hints direct inspections, the risk ranking prioritises action, and the year-over-year view measures whether an intervention worked.</div></div>
+<div class="qa"><div class="q">What is not built?</div><div class="a">Scenario simulation ("what if we change this junction") and a cleanest-route planner. Also push notifications, PM on the real node, and field calibration.</div></div>
+<div class="qa"><div class="q">What would you do with real data?</div><div class="a">Calibrate against a reference station, label real episodes to retrain the source classifier, add wind and traffic feeds to the forecast, and replace the building-count proxy with census population.</div></div>
+<div class="qa"><div class="q">What is the cost?</div><div class="a">Per node: an ESP32, three MQ sensors, DHT11, BMP180 and a PM sensor, all low-cost parts. We have not costed a full deployment, so we do not quote a number.</div></div>
+<div class="qa"><div class="q">Biggest weakness?</div><div class="a">Everything is validated on simulated data. We state it up front and design the system so real data can replace it without changing downstream code.</div></div>
+<div class="qa"><div class="q">Biggest strength?</div><div class="a">An end-to-end, tested pipeline with honest evaluation against baselines, including negative results such as kriging not beating IDW.</div></div>
+<div class="qa"><div class="q">Who built what?</div><div class="a">Be ready to name your own part. The software side covers the simulator, backend, worker, ML, website and dashboard; the hardware team built the ESP32 node, which we integrated.</div></div>
+
+<h2>9. Numbers cheat sheet and red lines</h2>
+<table>
+<thead><tr><th style="width:34%">Result</th><th style="width:26%">Value</th><th>Caveat to say with it</th></tr></thead>
+<tbody>
+<tr><td>Training set</td><td>365 days, 5-min, about 1.16 M samples</td><td>Simulated</td></tr>
+<tr><td>Fleet</td><td>7 fixed + 4 buses, 6 zones, 3 bus routes (+1 real ESP32 node)</td><td>Routes are representative</td></tr>
+<tr><td>Forecast skill vs best baseline</td><td>+36% (15 min), +23% (1 h), +10% (24 h), +5% (72 h)</td><td>No wind or traffic feed</td></tr>
+<tr><td>Early warning ROC-AUC</td><td>0.966 (>200), 0.959 (>300)</td><td>Not calibrated for real hardware</td></tr>
+<tr><td>Early warning F1 before crossing</td><td>0.64 / 0.58 (persistence rule 0.00)</td><td>Simulated</td></tr>
+<tr><td>Source classifier accuracy</td><td>98.9% (rules 42.9%)</td><td>Simulator labels; PM-only 97.8%</td></tr>
+<tr><td>Isolation Forest smoke recall</td><td>85.1% (statistical 71.6%)</td><td>Precision 42%</td></tr>
+<tr><td>Drift correction</td><td>65% to 10%, 28% to 10%</td><td>Drift was injected</td></tr>
+<tr><td>Year-over-year impact recovered</td><td>-22.9% of true -26.8%</td><td>Injected change</td></tr>
+<tr><td>Interpolation</td><td>MAE 26.7 vs city mean 31.1</td><td>Does not clearly beat IDW</td></tr>
+<tr><td>Crash test</td><td>0 lost, 0 duplicated</td><td>15-25 s outages</td></tr>
+<tr><td>Automated tests</td><td>189 passing</td><td>No load test</td></tr>
+<tr><td>Startup</td><td>About 15 s once the demo database exists; first build 2-5 min</td><td></td></tr>
+<tr><td>Retrain all models</td><td>About 40 min</td><td></td></tr>
+</tbody></table>
+
+<div class="note"><b>Never say:</b>
+<ul>
+<li>"Our model is 98% accurate" without saying "on simulated data".</li>
+<li>"This is the official AQI." It is indicative and PM-only.</li>
+<li>"The real sensor feeds the AQI." It has no PM sensor.</li>
+<li>"We detect gas concentrations." The MQ readings are proxy indices.</li>
+<li>"It scales to a whole city." It is untested beyond 11 devices.</li>
+<li>"Kriging is better." It is not, on this data.</li>
+</ul></div>
+<div class="good"><b>When you don't know an answer,</b> say what the system does, state the limit, and name the next step. Judges reward calibrated honesty more than confident overclaiming.</div>
+
+</body></html>
