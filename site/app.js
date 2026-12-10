@@ -63,8 +63,19 @@
   function renderAuth() {
     AX.me = () => me;                                    // live.js uploads hardware readings only for a signed-in official
     if (me) {
-      navAuth.innerHTML = `<span class="nav-chip"><i></i>${me.role === "admin" ? "Official" : "Resident"} &middot; ${esc(me.display_name || me.username)}</span><button class="btn-out" id="btnOut" type="button">Sign out</button>`;
+      const who = `<i></i>${me.role === "admin" ? "Official" : "Resident"} &middot; ${esc(me.display_name || me.username)}`;
+      navAuth.innerHTML = (me.role === "admin"
+        ? `<div class="prof"><button class="nav-chip prof-btn" id="profBtn" type="button" aria-haspopup="true" aria-expanded="false">${who}<svg viewBox="0 0 12 8" width="10" height="7" aria-hidden="true"><path d="M1 1l5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button><div class="prof-menu" id="profMenu" hidden><a href="#hexashield" id="profHx">View HexaShield</a><a href="#control">Control room</a></div></div>`
+        : `<span class="nav-chip">${who}</span>`) + `<button class="btn-out" id="btnOut" type="button">Sign out</button>`;
       $("#btnOut").addEventListener("click", signOut);
+      const pb = $("#profBtn"), pm = $("#profMenu");
+      if (pb) {
+        const shut = () => { pm.hidden = true; pb.setAttribute("aria-expanded", "false"); };
+        pb.addEventListener("click", (e) => { e.stopPropagation(); pm.hidden = !pm.hidden; pb.setAttribute("aria-expanded", String(!pm.hidden)); });
+        pm.addEventListener("click", shut);
+        document.addEventListener("click", (e) => { if (!pm.contains(e.target)) shut(); });
+        document.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
+      }
     } else {
       navAuth.innerHTML = `<a class="nav-off" href="#" data-login="inoff">Officials</a><a class="btn btn-ghost nav-cta" href="#" data-login="up">Create account</a><a class="btn btn-primary nav-cta" href="#" data-login="in">Sign in</a>`;
     }

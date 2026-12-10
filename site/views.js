@@ -28,6 +28,7 @@
     document.body.dataset.view = name;
     links.forEach((a) => a.classList.toggle("active", a.getAttribute("href") === "#" + name));
     if (target) target.scrollIntoView(); else window.scrollTo({ top: 0, behavior: "instant" });
+    if (name === "hexashield") { const f = document.getElementById("hxFrame"); if (f && !f.src) f.src = f.dataset.src; }      // load HexaShield on first open
     window.dispatchEvent(new CustomEvent("aeronex:view", { detail: name }));
   }
   AX.go = (hash) => { if (location.hash === hash) route(true); else location.hash = hash; };

@@ -198,3 +198,15 @@ def test_alert_notifications_pop_up_briefly_then_move_into_the_notification_box(
     for f in ("myalerts.js", "control.js"):
         js = _twin_text(f)
         assert "C.notice(" in js and "onNew: (a, via) => C.toast" not in js    # alerts go through the notice flow, not a sticky toast
+
+
+def test_hexashield_is_an_officials_only_part_of_aeronex_with_mq2_and_mq9(client):
+    html = client.get("/").text
+    assert 'data-view="hexashield" data-roles="admin"' in html                                  # officials only, inside the one site
+    assert 'id="hxBack"' in html and "Back to Aeronex" in html and 'allow="serial"' in html
+    assert "View HexaShield" in client.get("/app.js").text                                       # the profile menu entry
+    page = client.get("/hexashield/index.html")
+    assert page.status_code == 200 and 'id="mq2Value"' in page.text and 'id="mq9Value"' in page.text
+    assert "loginPage" not in page.text                                                           # no second login: the official is already signed in
+    js = client.get("/hexashield/hexashield.js")
+    assert js.status_code == 200 and "mq2" in js.text and "mq9" in js.text

@@ -495,3 +495,17 @@ body[data-role="user"]:not([data-view="home"]) .view.app,body[data-role="admin"]
 body[data-role="user"]:not([data-view="home"]) #fogWrap,body[data-role="admin"]:not([data-view="home"]) #fogWrap{display:block}
 body[data-role="user"]:not([data-view="home"])::before,body[data-role="admin"]:not([data-view="home"])::before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:linear-gradient(180deg,#020a14 0%,#03111f 45%,#06223a 100%)}
 @media (prefers-reduced-motion:reduce){.fog{animation:none!important}}
+
+/* ---------- profile menu (officials) and the HexaShield page ---------- */
+.prof{position:relative}
+.prof-btn{cursor:pointer;font-family:inherit}
+.prof-btn svg{opacity:.8}
+.prof-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:200px;background:#0b2f3d;border:1px solid rgba(94,234,212,.35);border-radius:12px;padding:6px;box-shadow:0 14px 34px rgba(0,0,0,.45);z-index:80}
+.prof-menu a{display:block;padding:10px 14px;border-radius:8px;color:#e6f6fb;font-weight:600;font-size:.92rem}
+.prof-menu a:hover{background:rgba(94,234,212,.14)}
+.view.hx{padding-top:68px}
+.hx-bar{display:flex;align-items:center;gap:16px;padding:10px 20px;background:rgba(4,20,28,.92);border-bottom:1px solid rgba(94,234,212,.25);color:#e6f6fb;position:relative;z-index:2}
+.hx-back{padding:8px 18px;font-size:.9rem;white-space:nowrap}
+.hx-title em{font-style:normal;color:#a9c9d4;font-size:.85rem;margin-left:8px}
+.hx-frame{display:block;width:100%;height:calc(100vh - 68px - 54px);min-height:520px;border:0;background:#2d1b12}
+@media (max-width:700px){.hx-title em{display:none}}
