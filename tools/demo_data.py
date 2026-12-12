@@ -87,6 +87,7 @@ def credentials() -> dict:
     c = {"v": CRED_VERSION, "auth_secret": (old or {}).get("auth_secret") or secrets.token_urlsafe(32),     # keep the signing key when only the accounts change
          "official_invite_code": _phrase(),
          "accounts": {u: {"role": r, "password": _phrase()} for u, r, _ in DEMO_ACCOUNTS}}
+    CREDS.parent.mkdir(parents=True, exist_ok=True)         # a fresh clone run with --city mumbai has no data/demo folder yet
     CREDS.write_text(json.dumps(c, indent=1))
     lines = ["Aeronex demo logins (generated; delete data/demo/credentials.json to regenerate)", "",
              "account        role      password", "-------------  --------  --------------------"]
