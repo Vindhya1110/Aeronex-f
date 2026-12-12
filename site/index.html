@@ -212,9 +212,9 @@
       <div class="wrap">
         <header class="sec-head">
           <span class="eyebrow">Hardware node</span>
-          <h2>Live from the ESP32, straight over USB.</h2>
-          <p>Readings stream from your board in the browser. They stay on screen after a reload or unplug, clearly marked as stored.</p>
-          <p class="src-line"><span class="src src-hw">MEASURED &middot; ESP32 over USB</span> <span class="src src-ref">the weather comparison below is a MODEL value</span></p>
+          <h2>Live from the ESP32, over USB or Wi-Fi.</h2>
+          <p>Readings stream from your board: plugged into this browser (USB), or over Wi-Fi through the receiver. They stay on screen after a reload, clearly marked as stored.</p>
+          <p class="src-line"><span class="src src-hw">MEASURED &middot; ESP32 over USB or Wi-Fi</span> <span class="src src-ref">the weather comparison below is a MODEL value</span></p>
         </header>
 
         <p class="hw-warn" id="hwUnsupported" hidden>This browser can't open serial ports. Open the site in Chrome or Edge on a desktop. If it still fails, run <code>python -m http.server</code> in this folder and open <code>http://localhost:8000</code>. Stored readings still show below.</p>
@@ -225,6 +225,14 @@
           <button class="btn btn-ghost" id="hwDisconnect" type="button" disabled>Disconnect</button>
           <label>Baud rate <input type="number" id="hwBaud" value="115200" min="300" step="100"></label>
           <span class="hw-help">In the list, choose the entry labelled COM9.</span>
+        </div>
+
+        <div class="hw-bar" id="wifiBar" role="group" aria-label="Wi-Fi connection">
+          <strong>Wi-Fi</strong>
+          <span class="hw-state off" id="wifiState" role="status"><i></i><span id="wifiTxt">Not connected</span></span>
+          <button class="btn btn-primary" id="wifiConnect" type="button">Connect over Wi-Fi</button>
+          <button class="btn btn-ghost" id="wifiDisconnect" type="button" disabled>Disconnect</button>
+          <span class="hw-help" id="wifiHelp">The ESP32 sends to this computer over your Wi-Fi (2.4 GHz). Start the receiver first: <code>python tools/run_demo.py --hardware tcp</code>.</span>
         </div>
 
         <div class="hw-bar" role="group" aria-label="Device mode">
@@ -244,7 +252,7 @@
 
         <h3 class="hw-part"><span>1</span> Raw sensor values <em>as the board reports them, in each sensor's own unit (µg/m³, ADC counts, °C, %, hPa)</em></h3>
         <p class="loc-bar" id="locBar" role="status"><span class="flag" id="locChip">Location permission required</span> <span id="locMeta"></span> <button class="btn btn-ghost" id="locBtn" type="button">Enable location</button></p>
-        <p class="hw-note loc-note">Latitude, longitude and speed come from this browser's location (Chrome's Geolocation API), so they describe the device running the browser, not necessarily the ESP32 node. Browsers do not provide a satellite count or HDOP, so those two show N/A. Nothing is sent to the server.</p>
+        <p class="hw-note loc-note">Latitude and longitude come from this browser's location (Chrome's Geolocation API), so they describe the device running the browser, not necessarily the ESP32 node. Nothing is sent to the server.</p>
         <div class="hw-grid" id="hwGrid"></div>
 
         <h3 class="hw-part"><span>2</span> AQI values <em>derived from the particulate readings above on India's CPCB scale (0&ndash;500)</em></h3>

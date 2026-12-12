@@ -231,3 +231,26 @@ class Alert(Base):
     data_time: Mapped[Optional[datetime]] = mapped_column(UTCDateTime)      # the data window the alert is about (cool-downs use this)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     __table_args__ = (Index("ix_alert_aud_id", "audience", "id"), Index("ix_alert_zone_kind", "zone_id", "audience", "kind", "data_time"))
+
+
+class SensorReading(Base):
+    """Every valid raw line from a hardware node that arrives over Wi-Fi (TCP receiver), exactly as the firmware sent it.
+    Insert-only. Values are NOT calibrated and are not AQI; an empty firmware field is stored as NULL, never as 0.
+    timestamp_utc is the SERVER clock when the line was received (the firmware has no wall clock)."""
+    __tablename__ = "sensor_readings"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    device_id: Mapped[str] = mapped_column(String(64))
+    timestamp_utc: Mapped[datetime] = mapped_column(UTCDateTime)
+    uptime_ms: Mapped[int] = mapped_column(Integer)
+    mq135_raw: Mapped[Optional[int]] = mapped_column(Integer)
+    mq131_raw: Mapped[Optional[int]] = mapped_column(Integer)
+    dht_temperature: Mapped[Optional[float]] = mapped_column(Float)
+    humidity: Mapped[Optional[float]] = mapped_column(Float)
+    bmp_temperature: Mapped[Optional[float]] = mapped_column(Float)
+    pressure_hpa: Mapped[Optional[float]] = mapped_column(Float)
+    altitude_m: Mapped[Optional[float]] = mapped_column(Float)
+    pm1: Mapped[Optional[float]] = mapped_column(Float)
+    pm25: Mapped[Optional[float]] = mapped_column(Float)
+    pm10: Mapped[Optional[float]] = mapped_column(Float)
+    raw_line: Mapped[str] = mapped_column(String(400))
+    __table_args__ = (Index("ix_sensor_readings_dev_ts", "device_id", "timestamp_utc"),)

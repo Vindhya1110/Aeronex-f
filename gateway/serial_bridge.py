@@ -33,6 +33,8 @@ from shared.constants import DEVICE_ID_RE
 from simulator.gateway import GatewayClient
 
 from .hardware import NodeConfig, Window, build_payload, next_mode, parse_csv_line, parse_mode_echo
+from .raw_feed import RawFeed
+from .tcp_source import TcpSource
 
 ROOT = Path(__file__).resolve().parent.parent
 STATE = ROOT / "data" / "hw_state.json"
@@ -163,7 +165,7 @@ def zone_aqi(base_url: str, zone_code: str) -> Optional[float]:
     return None
 
 
-def run(args, source, client: Optional[GatewayClient]) -> int:
+def run(args, source, client: Optional[GatewayClient], feed: Optional[RawFeed] = None) -> int:
     cfg = NodeConfig(device_id=args.device_id, warmup_s=args.warmup_s, lat=args.lat, lon=args.lon)
     zone_code = DEVICE_ID_RE.match(cfg.device_id).group("code")
     seq = load_seq(cfg.device_id, args.fresh)
@@ -199,6 +201,8 @@ def run(args, source, client: Optional[GatewayClient]) -> int:
                 last_line = now
                 r = parse_csv_line(line)
                 if r is not None:
+                    if feed is not None:
+                        feed.push(line)                           # live display + database copy of the raw line (best effort)
                     if len(window) and r.uptime_ms < window.readings[-1].uptime_ms:
                         flush()                                   # the node rebooted: close what we have, new window (and warm-up) starts
                     window.add(r)
@@ -238,6 +242,7 @@ def main(argv=None) -> int:
     src.add_argument("--simulate", action="store_true", help="no hardware: generate a synthetic node (for testing the pipeline)")
     src.add_argument("--simulate-extended", action="store_true", help="like --simulate, but the synthetic node is the CURRENT hardware (PMS7003 PM1/2.5/10, MQ-131, MQ-135, DHT11, BMP180, GPS); PM, ozone and the track are invented, pipeline test only")
     src.add_argument("--replay", type=Path, help="replay a captured serial log file")
+    src.add_argument("--tcp-port", type=int, help="Wi-Fi node: listen on this TCP port (the ESP32 connects to this computer), e.g. 5000")
     src.add_argument("--list-ports", action="store_true")
     ap.add_argument("--baud", type=int, default=115200)
     ap.add_argument("--device-id", default=ACTIVE.hardware["gateway_id"], help="ZONE_<ZONECODE>_<NN>; the zone code decides which zone the node belongs to")
@@ -266,10 +271,13 @@ def main(argv=None) -> int:
         source = ReplaySource(a.replay.read_text(encoding="utf-8", errors="replace").splitlines(), 0.0)
     elif a.port:
         source = SerialSource(a.port, a.baud)
+    elif a.tcp_port:
+        source = TcpSource(a.tcp_port, echo=True).start()
     else:
-        ap.error("choose one of --port, --simulate, --replay, --list-ports")
+        ap.error("choose one of --port, --tcp-port, --simulate, --replay, --list-ports")
     client = None if a.dry_run else GatewayClient(a.url, a.api_key)
-    return run(a, source, client)
+    feed = RawFeed(a.url, a.api_key, a.device_id) if (a.tcp_port and not a.dry_run) else None      # the live raw feed is for the Wi-Fi node
+    return run(a, source, client, feed)
 
 
 def _paced(gen: Iterator[str], delay_s: float) -> Iterator[Optional[str]]:

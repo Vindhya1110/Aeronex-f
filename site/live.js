@@ -39,7 +39,8 @@
     { k: "hdop", i: 14, n: "GPS HDOP (lower is better)", u: "", d: 1, s: "HDOP", ext: 1 },
     { k: "kmh", i: 15, n: "GPS speed", u: "km/h", d: 1, s: "Speed", ext: 1 },
   ];
-  const LOCF = ["lat", "lon", "sats", "hdop", "kmh"];       // the five location cards: bound to the browser location (see "location from the browser" below)
+  const LOCF = ["lat", "lon"];                              // the two location cards: bound to the browser location (see "location from the browser" below)
+  const NOCARD = ["sats", "hdop", "kmh"];                   // columns the firmware line still carries, but with no card: a browser gives no satellites / HDOP, and speed is not shown
   const GAS = FIELDS.filter((f) => f.gas);
   const HELP = {
     normal: "Normal: values only, no alerts.",
@@ -87,6 +88,7 @@
   let portInfo = saved.portInfo || null;
   let port = null, reader = null, writer = null, connected = false, opening = false, keepReading = false, userClosed = false;
   let lastSave = 0, lastBeep = 0, audio = null, nSinceDraw = 0;
+  const WIFI = { on: false, enabled: !!saved.wifi, lastId: 0, busy: false, health: null, healthAt: 0 };       // readings delivered by the Wi-Fi receiver, polled from the backend (see "Wi-Fi feed")
   const last = () => (rows.length ? rows[rows.length - 1] : null);
 
   /* ---------- server upload: browser storage is only a cache; a signed-in official also saves readings to the backend ---------- */
@@ -131,7 +133,7 @@
   const thresh = () => parseFloat($("#hwThresh").value) || 2500;
 
   /* ---------- build static pieces ---------- */
-  $("#hwGrid").innerHTML = FIELDS.map((f) =>
+  $("#hwGrid").innerHTML = FIELDS.filter((f) => !NOCARD.includes(f.k)).map((f) =>
     `<div class="hw-tile" id="ht_${f.k}"${f.ext && !LOCF.includes(f.k) ? " data-ext hidden" : ""}><div class="k">${f.n}</div><div class="v"><span id="hv_${f.k}">--</span> <small>${f.u}</small></div><div class="s" id="hs_${f.k}">${f.gas ? "smoothed (median of 5): --" : "&nbsp;"}</div></div>`).join("");
   $("#dockVals").innerHTML = FIELDS.filter((f) => !["bmpt", "alt", "pm1", "pm10", "lat", "lon", "sats", "hdop", "kmh"].includes(f.k)).map((f) => `<span><b>${f.s}</b> <span id="dv_${f.k}">--</span><em>${f.u}</em></span>`).join("");
   const extTiles = () => $$(".hw-tile[data-ext]");
@@ -147,13 +149,14 @@
   function save(force) {
     if (!force && Date.now() - lastSave < 5000) return;
     lastSave = Date.now();
-    try { localStorage.setItem(KEY, JSON.stringify({ rows: rows.slice(-400), mode, baud: $("#hwBaud").value, thresh: $("#hwThresh").value, portInfo })); } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(KEY, JSON.stringify({ rows: rows.slice(-400), wifi: WIFI.enabled, mode, baud: $("#hwBaud").value, thresh: $("#hwThresh").value, portInfo })); } catch { /* storage full or blocked */ }
   }
   addEventListener("beforeunload", () => save(true));
 
   /* ---------- connection status ---------- */
   function status() {
     const r = last(), a = r ? Date.now() - r[0] : null;
+    if (!connected && WIFI.on && a != null && a <= 10000) return { c: "live", t: "Live: ESP32 streaming over Wi-Fi", s: "LIVE" };
     if (connected) {
       if (a != null && a <= 10000) return { c: "live", t: "Live: ESP32 streaming over USB", s: "LIVE" };
       return { c: "stale", t: "Connected, waiting for data" + (a != null ? " (last reading " + ago(a) + " ago)" : ""), s: "NO DATA" };
@@ -232,8 +235,9 @@
     navigator.serial.addEventListener("disconnect", () => { keepReading = false; try { reader && reader.cancel(); } catch { /* ignore */ } setMsg("USB device unplugged. Showing the last stored reading."); });
   }
 
-  function handleLine(line) {
+  function handleLine(line, opt) {
     if (!line) return;
+    const at = (opt && opt.t) || Date.now();
     const lg = $("#hwLog"); lg.textContent += line + "\n";
     if (lg.textContent.length > 12000) lg.textContent = lg.textContent.slice(-8000);
     lg.scrollTop = lg.scrollHeight;
@@ -251,8 +255,8 @@
         for (const k of [8, 9, 10]) if (n[k] != null && (n[k] < 0 || n[k] > 1000)) n[k] = null;
         if (n[11] == null || n[12] == null || Math.abs(n[11]) > 90 || Math.abs(n[12]) > 180 || (n[11] === 0 && n[12] === 0)) { n[11] = null; n[12] = null; }
       }
-      rows.push([Date.now(), ...n, isExt]);    // the last entry says "this line carried PM / GPS columns"
-      pending.push({ t: Date.now(), line });                              // queued for the server (see upload)
+      rows.push([at, ...n, isExt]);    // the last entry says "this line carried PM / GPS columns"
+      if (!(opt && opt.wifi)) pending.push({ t: at, line });             // queued for the server (see upload); Wi-Fi lines already reached it through the receiver
       window.dispatchEvent(new CustomEvent("aeronex:reading", { detail: { row: rows[rows.length - 1] } }));
       if (rows.length > 20000) rows.splice(0, rows.length - 20000);
       save(false); nSinceDraw++;
@@ -277,6 +281,52 @@
     if (Date.now() - lastBeep < 3000) return; lastBeep = Date.now();
     try { audio = audio || new AudioContext(); const o = audio.createOscillator(); o.frequency.value = 880; o.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.25); } catch { /* ignore */ }
   }
+
+  /* ---------- Wi-Fi feed: the ESP32 -> TCP receiver -> backend path; the browser only reads the backend ---------- */
+  async function wifiPoll() {
+    if (!WIFI.enabled || WIFI.busy || connected || !isOfficial()) return;          // only after "Connect over Wi-Fi"; a board plugged into this browser (USB) takes precedence
+    WIFI.busy = true;
+    try {
+      const r = await fetch("/api/readings?" + (WIFI.lastId ? "after_id=" + WIFI.lastId + "&limit=200" : "since_s=120&limit=40"), { cache: "no-store" });
+      if (!r.ok) { WIFI.on = false; return; }
+      const j = await r.json();
+      WIFI.on = j.readings.length > 0 || (WIFI.on && Date.now() - (last() ? last()[0] : 0) <= 10000);
+      for (const x of j.readings) {
+        WIFI.lastId = Math.max(WIFI.lastId, x.id);
+        if (last() && x.t <= last()[0]) continue;                  // already in the browser cache (page reload)
+        handleLine(x.line, { t: x.t, wifi: true });
+      }
+      if (!j.readings.length) renderStatus();
+    } catch { WIFI.on = false; }
+    finally { WIFI.busy = false; }
+  }
+  setInterval(wifiPoll, 2500);
+  function paintWifi() {
+    const st = $("#wifiState"), tx = $("#wifiTxt"), h = WIFI.health, r = last();
+    const a = r && WIFI.on ? Date.now() - r[0] : null;
+    let cls = "off", t = "Not connected";
+    if (WIFI.enabled) {
+      if (!isOfficial()) { cls = "stale"; t = "Sign in as an official to use Wi-Fi"; }
+      else if (connected) { cls = "stale"; t = "USB board connected (USB takes precedence)"; }
+      else if (a != null && a <= 10000) { cls = "live"; t = "Receiving from the ESP32 over Wi-Fi"; }
+      else if (h && h.receiver === "silent") { cls = "stale"; t = "Waiting: last Wi-Fi reading " + ago((h.last_reading_age_s || 0) * 1000) + " ago"; }
+      else { cls = "stale"; t = "Waiting for the ESP32 (nothing received yet)"; }
+    }
+    st.className = "hw-state " + cls; tx.textContent = t;
+    $("#wifiConnect").disabled = WIFI.enabled; $("#wifiDisconnect").disabled = !WIFI.enabled;
+    const where = h && h.lan_ips && h.lan_ips.length ? " Set the firmware's SERVER_IP to " + h.lan_ips.join(" or ") + " and SERVER_PORT to " + h.receiver_port + "." : "";
+    $("#wifiHelp").innerHTML = WIFI.enabled ? "Listening through the receiver." + esc(where) : "The ESP32 sends to this computer over your Wi-Fi (2.4 GHz). Start the receiver first: <code>python tools/run_demo.py --hardware tcp</code>.";
+  }
+  async function wifiHealth() {
+    if (!WIFI.enabled || !isOfficial()) { paintWifi(); return; }
+    try { const r = await fetch("/api/health", { cache: "no-store" }); WIFI.health = r.ok ? await r.json() : null; } catch { WIFI.health = null; }
+    paintWifi();
+  }
+  $("#wifiConnect").addEventListener("click", () => { WIFI.enabled = true; WIFI.lastId = 0; save(true); wifiHealth(); wifiPoll(); renderAll(); });
+  $("#wifiDisconnect").addEventListener("click", () => { WIFI.enabled = false; WIFI.on = false; save(true); paintWifi(); renderAll(); });
+  setInterval(wifiHealth, 4000);
+  paintWifi();
+  window.addEventListener("aeronex:auth", () => { WIFI.lastId = 0; WIFI.on = false; if (isOfficial()) { wifiPoll(); wifiHealth(); } else paintWifi(); });
 
   /* ---------- Part 2: derived AQI values (from the raw PM readings of Part 1) ---------- */
   const AQI_WIN_MS = 15 * 60 * 1000, AQI_MIN_N = 12, AQI_STALE_MS = 3 * 60 * 1000;
@@ -308,18 +358,15 @@
   setInterval(renderAqi, 5000);
 
   /* ---------- location from the browser (Geolocation API), not from a GPS module ----------
-     Latitude / longitude / speed describe the device running the browser (a laptop is not the ESP32 node). Browsers give no satellite count or HDOP: those show N/A.
+     Latitude / longitude describe the device running the browser (a laptop is not the ESP32 node).
      Asked once per session when an official opens this page (Chrome shows its own permission pop-up); never on every refresh; nothing is sent to the server. */
-  const LOC = { state: "idle", lat: null, lon: null, acc: null, kmh: null, at: null, id: null };
+  const LOC = { state: "idle", lat: null, lon: null, acc: null, at: null, id: null };
   const LOC_TXT = { idle: "Location permission required", asking: "Waiting for your permission", active: "Location active", denied: "Location permission denied", unavailable: "Location unavailable", timeout: "Location timed out, still trying", unsupported: "Location not supported by this browser", insecure: "Location needs HTTPS (or localhost)" };
   function paintLoc() {
     const act = LOC.state === "active" && LOC.lat != null;
     const set = (k, t, sub) => { const v = $("#hv_" + k), sb = $("#hs_" + k); if (v) v.textContent = t; if (sb && sub != null) sb.innerHTML = sub; };
     set("lat", act ? LOC.lat.toFixed(6) : "--", act && LOC.acc != null ? "±" + Math.round(LOC.acc) + " m" + (LOC.acc > 1000 ? " (approximate: Wi-Fi / network based)" : "") : "from this browser");
     set("lon", act ? LOC.lon.toFixed(6) : "--", "from this browser");
-    set("sats", "N/A", "not provided by browsers");
-    set("hdop", "N/A", "not provided by browsers");
-    set("kmh", act ? (LOC.kmh == null ? "N/A" : LOC.kmh.toFixed(1)) : "--", act && LOC.kmh == null ? "the browser gave no speed" : "from this browser");
     const chip = $("#locChip"), meta = $("#locMeta"), btn = $("#locBtn");
     if (chip) {
       chip.textContent = LOC_TXT[LOC.state]; chip.className = "flag " + (LOC.state === "active" ? "ok" : LOC.state === "asking" || LOC.state === "idle" ? "" : "warn");
@@ -332,7 +379,6 @@
   function onPos(p) {
     const now = Date.now(), c = p.coords;
     LOC.state = "active"; LOC.lat = c.latitude; LOC.lon = c.longitude; LOC.acc = Number.isFinite(c.accuracy) ? c.accuracy : null;
-    LOC.kmh = c.speed != null && Number.isFinite(c.speed) ? c.speed * 3.6 : null;          // m/s -> km/h; null stays null (never 0)
     LOC.at = p.timestamp || now;
     if (now - locLast < 1000) return; locLast = now;                                       // at most one repaint per second
     paintLoc(); updateMapHW();
@@ -352,7 +398,7 @@
   }
   function stopLoc() {
     if (LOC.id != null) { navigator.geolocation.clearWatch(LOC.id); LOC.id = null; }
-    LOC.state = "idle"; LOC.lat = LOC.lon = LOC.acc = LOC.kmh = LOC.at = null; paintLoc();
+    LOC.state = "idle"; LOC.lat = LOC.lon = LOC.acc = LOC.at = null; paintLoc();
   }
   async function locAuto() {                                      // called when an official opens the Hardware page
     if (!isOfficial() || LOC.id != null) return;
@@ -375,7 +421,7 @@
     const ext = hasExt(r) || rows.some((x) => hasExt(x));
     extTiles().forEach((t) => { t.hidden = !ext; });
     FIELDS.forEach((f) => {
-      if (LOCF.includes(f.k)) return;                       // latitude, longitude, satellites, HDOP, speed: painted by paintLoc from the browser location
+      if (LOCF.includes(f.k) || NOCARD.includes(f.k)) return;                       // latitude, longitude, satellites, HDOP, speed: painted by paintLoc from the browser location
       const v = cell(r, f);
       $("#hv_" + f.k).textContent = num(v, f.d);
       if (f.gas) $("#hs_" + f.k).textContent = "smoothed (median of 5): " + num(med(rows.slice(-5).map((x) => cell(x, f))), 0);

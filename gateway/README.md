@@ -52,3 +52,21 @@ The node speaks one of three serial formats (the current 16-column `AERONEX_DATA
 (-> contract 1.1, which only *adds* the optional `pm.pm1_ugm3` and `gps.satellites`; a 1.0 packet cannot carry them). Nothing is ever invented: an unavailable value is `null` plus a flag. Sequence numbers are saved in `data/hw_state.json`, so a restart never reuses one
 (the backend would answer 409). If the node goes silent the bridge sends nothing and the backend shows it offline.
 Tests: `tests/test_hardware_bridge.py` (parsing, mapping, windows, sequence resume, backend + worker with the node in the fleet).
+
+
+## Wi-Fi node (TCP, no cable)
+
+The ESP32 firmware connects to this computer over your Wi-Fi (2.4 GHz) and sends one `AERONEX_DATA` line every ~2.5 s to `SERVER_IP:SERVER_PORT` (default port 5000).
+
+```powershell
+python tools\run_demo.py --hardware tcp                  # website + receiver (port 5000, change with --tcp-port)
+python -m gateway.tcp_receiver --url http://localhost:8000  # receiver only, against a website that is already running
+```
+
+The receiver prints `Received: ...` for every line, forwards each valid line to the backend (`POST /v1/hardware/raw`, stored in `sensor_readings`,
+shown live on the Hardware page) and sends 30-second window means through the normal telemetry path. On the Hardware page click **Connect over Wi-Fi**
+(officials only). Read the stored values with `GET /api/latest`, `/api/readings`, `/api/health`, `/api/stats` (officials only).
+
+Checklist when nothing arrives: the laptop and the ESP32 are on the same Wi-Fi; `SERVER_IP` in the firmware is the laptop's current IP (printed by the
+receiver; it changes when you switch hotspots); the laptop's firewall allows inbound TCP 5000 (Windows: allow Python on private networks);
+the hotspot is 2.4 GHz (the ESP32 has no 5 GHz radio).

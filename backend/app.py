@@ -19,7 +19,7 @@ from .db import init_db, make_engine, make_session_factory
 from .live import LiveHub
 from .auth import LoginLimiter, read_token
 from .routers import auth as auth_router
-from .routers import alerts, devices, events, hardware, insights, public, telemetry, zones
+from .routers import alerts, devices, events, hardware, insights, public, sensor_feed, telemetry, zones
 
 log = logging.getLogger("airdna.backend")
 mimetypes.add_type("application/manifest+json", ".webmanifest")      # installable web app manifest (not known to every OS)
@@ -70,6 +70,8 @@ def create_app(settings: Optional[Settings] = None) -> FastAPI:
 
     for r in (telemetry, zones, devices, events, auth_router, public, insights, hardware, alerts):
         app.include_router(r.router)
+    app.include_router(sensor_feed.ingest_router)    # POST /v1/hardware/raw (gateway key) and GET /api/* (officials): the Wi-Fi receiver feed
+    app.include_router(sensor_feed.api_router)
     app.include_router(public.city_router)           # /city.js, before the static site is mounted at /
 
     # One site: the resident and official experiences are views of the main page, shown after sign-in. Old links and bookmarks still land in the right place.

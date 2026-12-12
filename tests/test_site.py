@@ -214,8 +214,8 @@ def test_hexashield_is_an_officials_only_part_of_aeronex_with_mq2_and_mq9(client
 
 def test_gps_cards_come_from_the_browser_geolocation_api_not_from_the_board(client):
     js = client.get("/live.js").text
-    assert "watchPosition" in js and "clearWatch" in js and "speed * 3.6" in js and "enableHighAccuracy: true" in js
-    assert 'set("sats", "N/A"' in js and 'set("hdop", "N/A"' in js                        # browsers give no satellite count or HDOP
+    assert "watchPosition" in js and "clearWatch" in js and "enableHighAccuracy: true" in js
+    assert 'NOCARD = ["sats", "hdop", "kmh"]' in js                                           # no satellites / HDOP / speed cards
     html = client.get("/").text
     assert 'id="locBar"' in html and 'id="locBtn"' in html
     assert "/v1/location" not in js                                                          # nothing is sent to the server
