@@ -39,6 +39,7 @@
     { k: "hdop", i: 14, n: "GPS HDOP (lower is better)", u: "", d: 1, s: "HDOP", ext: 1 },
     { k: "kmh", i: 15, n: "GPS speed", u: "km/h", d: 1, s: "Speed", ext: 1 },
   ];
+  const LOCF = ["lat", "lon", "sats", "hdop", "kmh"];       // the five location cards: bound to the browser location (see "location from the browser" below)
   const GAS = FIELDS.filter((f) => f.gas);
   const HELP = {
     normal: "Normal: values only, no alerts.",
@@ -131,7 +132,7 @@
 
   /* ---------- build static pieces ---------- */
   $("#hwGrid").innerHTML = FIELDS.map((f) =>
-    `<div class="hw-tile" id="ht_${f.k}"${f.ext ? " data-ext hidden" : ""}><div class="k">${f.n}</div><div class="v"><span id="hv_${f.k}">--</span> <small>${f.u}</small></div><div class="s" id="hs_${f.k}">${f.gas ? "smoothed (median of 5): --" : "&nbsp;"}</div></div>`).join("");
+    `<div class="hw-tile" id="ht_${f.k}"${f.ext && !LOCF.includes(f.k) ? " data-ext hidden" : ""}><div class="k">${f.n}</div><div class="v"><span id="hv_${f.k}">--</span> <small>${f.u}</small></div><div class="s" id="hs_${f.k}">${f.gas ? "smoothed (median of 5): --" : "&nbsp;"}</div></div>`).join("");
   $("#dockVals").innerHTML = FIELDS.filter((f) => !["bmpt", "alt", "pm1", "pm10", "lat", "lon", "sats", "hdop", "kmh"].includes(f.k)).map((f) => `<span><b>${f.s}</b> <span id="dv_${f.k}">--</span><em>${f.u}</em></span>`).join("");
   const extTiles = () => $$(".hw-tile[data-ext]");
   if (saved.baud) $("#hwBaud").value = saved.baud;
@@ -306,12 +307,75 @@
   }
   setInterval(renderAqi, 5000);
 
+  /* ---------- location from the browser (Geolocation API), not from a GPS module ----------
+     Latitude / longitude / speed describe the device running the browser (a laptop is not the ESP32 node). Browsers give no satellite count or HDOP: those show N/A.
+     Asked once per session when an official opens this page (Chrome shows its own permission pop-up); never on every refresh; nothing is sent to the server. */
+  const LOC = { state: "idle", lat: null, lon: null, acc: null, kmh: null, at: null, id: null };
+  const LOC_TXT = { idle: "Location permission required", asking: "Waiting for your permission", active: "Location active", denied: "Location permission denied", unavailable: "Location unavailable", timeout: "Location timed out, still trying", unsupported: "Location not supported by this browser", insecure: "Location needs HTTPS (or localhost)" };
+  function paintLoc() {
+    const act = LOC.state === "active" && LOC.lat != null;
+    const set = (k, t, sub) => { const v = $("#hv_" + k), sb = $("#hs_" + k); if (v) v.textContent = t; if (sb && sub != null) sb.innerHTML = sub; };
+    set("lat", act ? LOC.lat.toFixed(6) : "--", act && LOC.acc != null ? "±" + Math.round(LOC.acc) + " m" + (LOC.acc > 1000 ? " (approximate: Wi-Fi / network based)" : "") : "from this browser");
+    set("lon", act ? LOC.lon.toFixed(6) : "--", "from this browser");
+    set("sats", "N/A", "not provided by browsers");
+    set("hdop", "N/A", "not provided by browsers");
+    set("kmh", act ? (LOC.kmh == null ? "N/A" : LOC.kmh.toFixed(1)) : "--", act && LOC.kmh == null ? "the browser gave no speed" : "from this browser");
+    const chip = $("#locChip"), meta = $("#locMeta"), btn = $("#locBtn");
+    if (chip) {
+      chip.textContent = LOC_TXT[LOC.state]; chip.className = "flag " + (LOC.state === "active" ? "ok" : LOC.state === "asking" || LOC.state === "idle" ? "" : "warn");
+      meta.textContent = act ? "Last update " + new Date(LOC.at).toLocaleTimeString() : "";
+      btn.hidden = LOC.state === "active" || LOC.state === "asking" || LOC.state === "unsupported" || LOC.state === "insecure";
+      btn.textContent = LOC.state === "denied" ? "Try again" : "Enable location";
+    }
+  }
+  let locLast = 0;
+  function onPos(p) {
+    const now = Date.now(), c = p.coords;
+    LOC.state = "active"; LOC.lat = c.latitude; LOC.lon = c.longitude; LOC.acc = Number.isFinite(c.accuracy) ? c.accuracy : null;
+    LOC.kmh = c.speed != null && Number.isFinite(c.speed) ? c.speed * 3.6 : null;          // m/s -> km/h; null stays null (never 0)
+    LOC.at = p.timestamp || now;
+    if (now - locLast < 1000) return; locLast = now;                                       // at most one repaint per second
+    paintLoc(); updateMapHW();
+    window.dispatchEvent(new CustomEvent("aeronex:location"));
+  }
+  function onErr(e) {
+    LOC.state = e.code === 1 ? "denied" : e.code === 3 ? (LOC.state === "active" ? "active" : "timeout") : "unavailable";
+    if (e.code === 1 && LOC.id != null) { navigator.geolocation.clearWatch(LOC.id); LOC.id = null; }     // denied: stop, never nag
+    paintLoc();
+  }
+  function startLoc() {
+    if (LOC.id != null) return;
+    if (!("geolocation" in navigator)) { LOC.state = "unsupported"; paintLoc(); return; }
+    if (!window.isSecureContext) { LOC.state = "insecure"; paintLoc(); return; }
+    LOC.state = "asking"; paintLoc();
+    LOC.id = navigator.geolocation.watchPosition(onPos, onErr, { enableHighAccuracy: true, timeout: 20000, maximumAge: 10000 });
+  }
+  function stopLoc() {
+    if (LOC.id != null) { navigator.geolocation.clearWatch(LOC.id); LOC.id = null; }
+    LOC.state = "idle"; LOC.lat = LOC.lon = LOC.acc = LOC.kmh = LOC.at = null; paintLoc();
+  }
+  async function locAuto() {                                      // called when an official opens the Hardware page
+    if (!isOfficial() || LOC.id != null) return;
+    let perm = "prompt";
+    try { perm = (await navigator.permissions.query({ name: "geolocation" })).state; } catch { /* no Permissions API: treat as "prompt" */ }
+    if (perm === "granted") return startLoc();
+    if (perm === "denied") { LOC.state = "denied"; return paintLoc(); }
+    if (sessionStorage.getItem("aeronex.loc.asked")) return;     // already asked once this session: wait for the button
+    sessionStorage.setItem("aeronex.loc.asked", "1"); startLoc();
+  }
+  $("#locBtn").addEventListener("click", startLoc);
+  window.addEventListener("aeronex:view", (e) => { if (e.detail === "hardware") locAuto(); });
+  window.addEventListener("aeronex:auth", () => { if (!isOfficial()) stopLoc(); else if (document.body.dataset.view === "hardware") locAuto(); });
+  window.addEventListener("pagehide", () => { if (LOC.id != null) navigator.geolocation.clearWatch(LOC.id); });
+  paintLoc();
+
   /* ---------- rendering: values, status, flags ---------- */
   function renderValues() {
     const r = last(), live = isLive(), th = thresh(), hot = [];
     const ext = hasExt(r) || rows.some((x) => hasExt(x));
     extTiles().forEach((t) => { t.hidden = !ext; });
     FIELDS.forEach((f) => {
+      if (LOCF.includes(f.k)) return;                       // latitude, longitude, satellites, HDOP, speed: painted by paintLoc from the browser location
       const v = cell(r, f);
       $("#hv_" + f.k).textContent = num(v, f.d);
       if (f.gas) $("#hs_" + f.k).textContent = "smoothed (median of 5): " + num(med(rows.slice(-5).map((x) => cell(x, f))), 0);
@@ -347,9 +411,8 @@
       if (r[7] == null || r[7] < 300 || r[7] > 1100) fl.push(["warn", "BMP pressure implausible or missing"]);
       if (hasExt(r)) {
         fl.push(r[10] == null ? ["warn", "PMS7003: no valid data (warming up, wiring or not fitted)"] : ["ok", "PMS7003 reporting"]);
-        fl.push(gpsOf(r) ? ["ok", "GPS fix" + (r[14] != null ? ", " + r[14] + " satellites" : "")] : ["warn", "GPS: no fix yet"]);
-        if (gpsOf(r) && r[15] != null && r[15] > 5) fl.push(["warn", "GPS HDOP above 5: position is approximate"]);
-      } else fl.push(["", "Original firmware: no PM sensor, no GPS, no MQ-131"]);
+      } else fl.push(["", "Original firmware: no PM sensor, no MQ-131"]);
+      fl.push([LOC.state === "active" ? "ok" : LOC.state === "idle" || LOC.state === "asking" ? "" : "warn", LOC_TXT[LOC.state] + " (browser)"]);
       fl.push(["", "Raw values are never modified"]);
     }
     $("#hwFlags").innerHTML = fl.map(([c, t]) => `<span class="flag ${c}">${t}</span>`).join("");
@@ -454,10 +517,9 @@
   addEventListener("resize", () => drawChart());
 
   /* ---------- node position: the GPS when it has a fix, otherwise the fixed install position (and the page says which) ---------- */
-  const gpsOf = (r) => (r && r[12] != null && r[13] != null ? { lat: r[12], lon: r[13] } : null);
+  const gpsOf = (r) => (r && r[12] != null && r[13] != null ? { lat: r[12], lon: r[13] } : null);     // raw serial columns, kept in the data but no longer used for position
   function nodePos() {
-    const r = last(), g = hasExt(r) && isLive() ? gpsOf(r) : null;
-    return g ? { lat: g.lat, lon: g.lon, src: "GPS" } : { lat: NODE.lat, lon: NODE.lon, src: "fixed install position (no GPS fix)" };
+    return LOC.state === "active" && LOC.lat != null ? { lat: LOC.lat, lon: LOC.lon, src: "browser" } : { lat: NODE.lat, lon: NODE.lon, src: "fixed install position (no browser location)" };
   }
   AX.nodePos = nodePos;
 

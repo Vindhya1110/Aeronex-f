@@ -232,7 +232,7 @@
 
   async function devicePosition() {
     const np = AX.nodePos && AX.nodePos();
-    if (np && np.src === "GPS") { const r = AX.hwLast && AX.hwLast(); return { lat: np.lat, lon: np.lon, src: "GPS of the board plugged into this computer", at: r ? r[0] : Date.now(), live: !!(AX.hwStatus && AX.hwStatus().c === "live") }; }
+    if (np && np.src === "browser") return { lat: np.lat, lon: np.lon, src: "location of this browser (the device running Chrome, not necessarily the sensor node)", at: Date.now(), live: true };
     if (AX.me && AX.me() && AX.me().role === "admin" && AX.core) {                // the prototype node's last position on the server
       try {
         const j = await AX.core.getJson("/v1/devices"), ids = [window.AERONEX_CITY.node.gateway_id, window.AERONEX_CITY.node.upload_id];
@@ -286,6 +286,7 @@
     DEV.layer = L.layerGroup(DEV.ring.map((r) => { const c = r.aqi != null ? cpcb(r.aqi) : null;
       return L.marker([r.lat, r.lon], { icon: L.divIcon({ className: "aq-wrap", html: `<div class="aq-pin sm" style="--c:${c ? c.c : "#94a3b8"}">${r.aqi ?? "--"}</div>`, iconSize: [32, 32], iconAnchor: [16, 16] }) }).bindPopup(`${r.dir} of the device, ${r.km} km<br>${c ? `AQI ${r.aqi} (${c.name})` : "No reading"}<br><small>Model value, indicative.</small>`); })).addTo(AX.map);
   }
+  window.addEventListener("aeronex:location", () => { if (Date.now() - (refreshDevice.t || 0) > 5000) { refreshDevice.t = Date.now(); refreshDevice(false); } });
   window.addEventListener("aeronex:reading", () => { if (Date.now() - (refreshDevice.t || 0) > 5000) { refreshDevice.t = Date.now(); refreshDevice(false); } });
   window.addEventListener("aeronex:auth", () => { DEV.follow = true; DEV.last = null; refreshDevice(true); });
   window.addEventListener("aeronex:view", (e) => { if (e.detail === "map") refreshDevice(false); });

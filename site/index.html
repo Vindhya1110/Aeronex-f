@@ -243,6 +243,8 @@
         <div class="hw-banner" id="hwBanner" role="alert"></div>
 
         <h3 class="hw-part"><span>1</span> Raw sensor values <em>as the board reports them, in each sensor's own unit (µg/m³, ADC counts, °C, %, hPa)</em></h3>
+        <p class="loc-bar" id="locBar" role="status"><span class="flag" id="locChip">Location permission required</span> <span id="locMeta"></span> <button class="btn btn-ghost" id="locBtn" type="button">Enable location</button></p>
+        <p class="hw-note loc-note">Latitude, longitude and speed come from this browser's location (Chrome's Geolocation API), so they describe the device running the browser, not necessarily the ESP32 node. Browsers do not provide a satellite count or HDOP, so those two show N/A. Nothing is sent to the server.</p>
         <div class="hw-grid" id="hwGrid"></div>
 
         <h3 class="hw-part"><span>2</span> AQI values <em>derived from the particulate readings above on India's CPCB scale (0&ndash;500)</em></h3>
