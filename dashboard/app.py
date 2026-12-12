@@ -165,9 +165,9 @@ st.sidebar.caption(f"{ACTIVE.name} - indicative, prototype-calibrated sensors")
 st.sidebar.markdown(f"**{ME['display_name']}**  \n{'Official / admin' if IS_ADMIN else 'Public user'}")
 st.sidebar.markdown(f'<a class="ax-btn small" href="{HOME_URL}" target="_self">&larr; Home</a>'
                     f'<a class="ax-btn small ghost" href="{HOME_URL}v1/auth/logout?next=/" target="_self">Sign out</a>', unsafe_allow_html=True)
-SCREENS = ["Overview", "City heatmap", "Zone detail", "Forecast", "Trends"]
+SCREENS = ["Overview", "City heatmap", "Zone detail", "Forecast"]
 if IS_ADMIN:
-    SCREENS += ["Source insight", "Risk & hotspots", "Node health", "Events", "Accounts"]
+    SCREENS += ["Source insight", "Node health", "Events", "Accounts"]
 # deep links for the demo / screenshots:  ?screen=Events   ?screen=Zone%20detail&zone=HITEC  (only screens your role may open)
 _qs = st.query_params.get("screen", "Overview")
 # the screen menu lives in the page itself (a pill bar under the top bar) so it is always visible, whether or not the sidebar is open
@@ -613,8 +613,7 @@ def accounts():
 
 {"Overview": overview, "Zone detail": zone_detail,
  "Source insight": source_insight, "Forecast": forecast, "Node health": node_health,
- "Events": events, "Accounts": accounts, "City heatmap": heatmap, "Trends": trends,
- "Risk & hotspots": risk_hotspots}[page]()
+ "Events": events, "Accounts": accounts, "City heatmap": heatmap}[page]()
 
 if auto and _every > 0:
     time.sleep(_every)

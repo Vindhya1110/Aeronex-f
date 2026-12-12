@@ -256,8 +256,7 @@
       <p class="pl-sub">${esc(p.src)} · position updated ${new Date(p.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}${city ? ` · nearest big city: <b>${esc(city.n)}</b> (${city.d.toFixed(0)} km)` : " · not near a listed city"}</p>
       ${mism ? `<p class="hw-note">The device is in ${esc(city.n)}, but this system's zones are set to ${esc(act.name)}. Restart with <code>--city ${esc(city.n.toLowerCase())}</code> for ${esc(city.n)}'s own zones; the nearby values below already follow the device.</p>` : ""}
       <div class="dev-cols"><div><h4>Nearby areas (about ${RING_KM} km around the device)</h4>${rows ? `<table class="pl-t"><thead><tr><th>Direction</th><th>Distance</th><th>AQI</th><th>PM2.5</th></tr></thead><tbody>${rows}</tbody></table>` : `<p class="muted">${msgNote || "Loading nearby values..."}</p>`}</div>
-      <div><h4>Closest Aeronex areas</h4>${nz ? `<ul class="dev-z">${nz}</ul>` : '<p class="muted">None within 40 km.</p>'}<button type="button" class="btn btn-ghost" id="devFly">Show on the map</button></div></div>
-      <small>Model estimate (Open-Meteo / CAMS), indicative: the model grid is tens of km wide, so neighbouring values are often similar. Not a reading of the board's own sensors.</small>`;
+      <div><h4>Closest Aeronex areas</h4>${nz ? `<ul class="dev-z">${nz}</ul>` : '<p class="muted">None within 40 km.</p>'}<button type="button" class="btn btn-ghost" id="devFly">Show on the map</button></div></div>`;
     const f = $("#devFly"); if (f) f.onclick = () => { if (AX.map) { AX.map.flyTo([p.lat, p.lon], 13); lookup(p.lat, p.lon, "Your device"); } };
   }
   async function refreshDevice(force) {

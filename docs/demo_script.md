@@ -39,8 +39,8 @@ sign-in. Particles in the hero tint with the city AQI category.
 Sign in **once, on the home page** (Login button -> small pop-up). The login is a browser cookie shared by the home page and the dashboard,
 so you can click **Home** in the dashboard bar, look at the site, click **Dashboard** and you are still signed in. Sign out is in both bars.
 Passwords are in `data\demo\credentials.txt` (run `type data\demo\credentials.txt`).
-- **official.demo** (official): 11 screens, incl. Source insight, Risk & hotspots, Node health, Events, Accounts.
-- **public.demo** (public citizen): 6 screens (Overview, Live map, City heatmap, Zone detail, Forecast, Trends); no source attribution,
+- **official.demo** (official): 9 screens, incl. Source insight, Node health, Events, Accounts.
+- **public.demo** (public citizen): 4 screens (Overview, City heatmap, Zone detail, Forecast); no source attribution,
   device internals, events or accounts. Side-by-side picture: `docs/role_comparison.png`.
 - Anyone can create a *public* account from the pop-up's "Create account" tab; officials are only created by an administrator
   (Accounts screen, or `tools/create_user.py`).

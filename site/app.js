@@ -60,6 +60,13 @@
   window.addEventListener("aeronex:inbox", paintBell);
   setInterval(() => { if (!box.hidden) paintBell(); }, 30000);                 // keep the "x min ago" text fresh while it is open
 
+  /* ---------- install the app (home page) ---------- */
+  const hib = $("#homeInstallBtn");
+  const paintInstall = () => { if (hib) hib.hidden = !(core.canInstall() && !core.standalone()); };
+  if (hib) hib.addEventListener("click", async () => { await core.install(); paintInstall(); });
+  document.addEventListener("aeronex:installable", paintInstall);
+  paintInstall();
+
   function renderAuth() {
     AX.me = () => me;                                    // live.js uploads hardware readings only for a signed-in official
     if (me) {

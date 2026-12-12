@@ -1,4 +1,4 @@
-/* Control room (signed-in officials): alert centre, adaptive traffic control, causes of AQI increase, ways to reduce it, reports, access requests.
+/* Control room (signed-in officials): alert centre, adaptive traffic control, causes of AQI increase, ways to reduce it, reports.
    Starts when an official signs in and stops when they sign out. */
 (() => {
   "use strict";
@@ -8,18 +8,15 @@
   const CAUSE_COLORS = { traffic: "#fb923c", dust: "#c4b5fd", smoke: "#f87171", unknown: "#64748b" };
   const CAUSE_LABEL = { traffic: "Vehicle exhaust / congestion", dust: "Dust", smoke: "Smoke / burning", unknown: "Not determined" };
   const catStyle = (name) => { const c = C.catByName(name); return c ? `--c:${c.c};--ink-c:${c.ink}` : "--c:#475569;--ink-c:#fff"; };
-  let overview = null, causes = null, report = null, filter = "all", poll = null, timer = 0, feedItems = [], requests = [], running = false, wired = false;
+  let overview = null, causes = null, report = null, filter = "all", poll = null, timer = 0, feedItems = [], running = false, wired = false;
 
   /* ---------- data ---------- */
   function offline(e) { $("#ocOffline").hidden = !e; if (e) $("#ocOfflineTxt").textContent = (e.status ? "The server answered " + e.status : "No connection") + ". Retrying automatically. Server: " + (C.base() || location.origin); }
   async function refresh() {
     try {
       [overview, causes] = await Promise.all([C.getJson("/v1/officials/overview"), C.getJson("/v1/officials/causes?hours=" + $("#ocHours").value)]);
-      offline(null); renderKpis(); renderTraffic(); renderCauses(); renderReduce(); loadRequests();
+      offline(null); renderKpis(); renderTraffic(); renderCauses(); renderReduce();
     } catch (e) { offline(e); }
-  }
-  async function loadRequests() {
-    try { requests = (await C.getJson("/v1/auth/requests")).requests; renderRequests(); } catch { /* shown on the next refresh */ }
   }
 
   /* ---------- rendering ---------- */
@@ -27,8 +24,6 @@
     if (!overview) return; const c = overview.city, cat = c.aqi_avg != null ? C.cat(c.aqi_avg) : null;
     $("#ocKpis").innerHTML = [[c.aqi_avg != null ? c.aqi_avg : "--", "city average AQI" + (cat ? " (" + cat.name + ")" : ""), cat ? `border-left:5px solid ${cat.c}` : ""], [c.zones_needing_action, "areas needing action", ""],
       [c.traffic_high, "areas with high vehicle emissions", c.traffic_high ? "border-left:5px solid #ef4444" : ""], [feedItems.length, "alerts in the last 48 h", ""]].map(([v, l, st]) => `<div class="kpi" style="${st}"><b>${v}</b><span>${esc(l)}</span></div>`).join("");
-    $("#ocOrigin").innerHTML = C.originChip(overview.origin);
-    $("#ocUpdated").textContent = "Updated " + new Date(overview.generated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
     if (!$("#ocDemoZone").options.length) $("#ocDemoZone").innerHTML = overview.zones.map((z) => `<option value="${esc(z.zone_id)}">${esc(z.name)}</option>`).join("");
   }
   function evidenceHtml(a) {
@@ -75,12 +70,6 @@
     $("#ocMeasures").innerHTML = causes.causes.map((c) => `<details style="margin-bottom:8px"><summary style="cursor:pointer;font-weight:700;color:var(--teal);min-height:32px">${esc(c.name)}</summary>
       <p class="note"><b>Short term</b></p><ul class="psteps">${c.reduce_short.map((m) => `<li>${esc(m)}</li>`).join("")}</ul><p class="note"><b>Long term</b></p><ul class="psteps">${c.reduce_long.map((m) => `<li>${esc(m)}</li>`).join("")}</ul></details>`).join("");
   }
-  function renderRequests() {
-    $("#ocReqBadge").textContent = requests.length ? "(" + requests.length + ")" : "";
-    $("#ocReqList").innerHTML = requests.length ? `<div class="tbl-wrap"><table><thead><tr><th>Name</th><th>Username</th><th>Email</th><th>Department</th><th>Employee ID</th><th>Requested</th><th></th></tr></thead><tbody>${requests.map((r) => `<tr><td><b>${esc(r.display_name)}</b></td><td>${esc(r.username)}</td><td>${esc(r.email || "")}</td><td>${esc(r.department || "")}</td><td>${esc(r.employee_id || "-")}</td><td>${r.requested_at ? esc(C.hhmm(r.requested_at)) : ""}</td>
-      <td style="white-space:nowrap"><button class="btn btn-primary btn-sm" data-approve="${esc(r.username)}" type="button">Approve</button> <button class="btn btn-danger btn-sm" data-reject="${esc(r.username)}" type="button">Decline</button></td></tr>`).join("")}</tbody></table></div>`
-      : '<div class="empty">No requests are waiting.</div>';
-  }
 
   /* ---------- reports ---------- */
   async function loadReport() {
@@ -111,7 +100,6 @@
     const perm = await C.permission(), st = $("#ocNotifState"), btn = $("#ocEnableBtn");
     st.innerHTML = perm === "granted" ? `<span class="status-dot" style="--c:#34d399"></span>Alerts are <b>on</b> for this device.` : perm === "denied" ? `<span class="status-dot" style="--c:#ef4444"></span>Blocked in settings; alerts still show on this page.` : perm === "unsupported" ? `<span class="status-dot" style="--c:#f59e0b"></span>System notifications unavailable; alerts show on this page with a sound.` : `<span class="status-dot" style="--c:#f59e0b"></span>Alerts are <b>off</b> on this device.`;
     btn.hidden = perm !== "default"; $("#ocNotifNote").textContent = !C.isSecure() && !window.Capacitor ? "System notifications need https or the mobile app; on plain http the page still shows alerts on screen." : "Delivered while the app is open or in the background; there is no push server yet.";
-    $("#ocInstallBtn").hidden = !(C.canInstall() && !C.standalone());
   }
 
   /* ---------- wiring (once) ---------- */
@@ -137,16 +125,7 @@
         msg.textContent = "Sent: " + j.created.map((x) => x.audience).join(" and ") + ". It should appear within about 10 seconds."; poll && poll.now();
       } catch (e) { msg.textContent = "Could not send: " + e.message; }
     });
-    $("#ocReqList").addEventListener("click", async (e) => {
-      const ok = e.target.closest("[data-approve]"), no = e.target.closest("[data-reject]"), who = ok ? ok.dataset.approve : no && no.dataset.reject; if (!who) return;
-      try {
-        const r = await C.api(`/v1/auth/requests/${encodeURIComponent(who)}/${ok ? "approve" : "reject"}`, { method: "POST" });
-        if (!r.ok) throw new Error(C.apiError(await r.json().catch(() => ({})), r.status));
-        C.toast(`<b>${ok ? "Approved" : "Declined"}</b>${esc(who)}`, "advisory", 5000); loadRequests();
-      } catch (er) { C.toast("Could not update the request: " + esc(er.message), "warning"); }
-    });
     $("#ocEnableBtn").addEventListener("click", async () => { await C.requestPermission(); await C.registerSW(); renderNotif(); });
-    $("#ocInstallBtn").addEventListener("click", async () => { await C.install(); renderNotif(); });
     document.addEventListener("aeronex:installable", renderNotif);
   }
 

@@ -139,7 +139,8 @@ def test_sign_in_dialog_has_separate_public_and_official_sign_in_and_one_create_
 def test_portal_scripts_use_the_right_endpoints():
     mine, ctl = _twin_text("myalerts.js"), _twin_text("control.js")
     assert "/v1/public/alerts" in mine and "/v1/public/status" in mine and "/v1/officials" not in mine          # residents never call the officials' API
-    assert "/v1/officials/alerts" in ctl and "/v1/officials/overview" in ctl and "/v1/alerts/demo" in ctl and "/v1/auth/requests" in ctl
+    assert "/v1/officials/alerts" in ctl and "/v1/officials/overview" in ctl and "/v1/alerts/demo" in ctl
+    assert "/v1/auth/requests" not in ctl                                                                       # the access-request list was removed from the control room
     for secret in ("tzSw", "dev-key", "X-API-Key"):
         assert secret not in mine + ctl + _twin_text("common.js") + _twin_text("app.js")                       # the gateway key never reaches a browser
 

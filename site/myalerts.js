@@ -63,7 +63,6 @@
     else if (perm === "unsupported") { st.innerHTML = `<span class="status-dot" style="--c:#f59e0b"></span>This browser cannot show system notifications. Alerts still appear on this page with a sound.`; btn.hidden = true; }
     else { st.innerHTML = `<span class="status-dot" style="--c:#f59e0b"></span>Alerts are <b>off</b>. Turn them on to be notified when you are not looking at this page.`; btn.hidden = false; }
     note.textContent = !C.isSecure() && !window.Capacitor ? "Phones only allow system notifications on secure (https) pages or in the app. On plain http this page still shows alerts on screen." : "Notifications are delivered while the app or page is open or running in the background; there is no push server yet.";
-    $("#paInstallBtn").hidden = !(C.canInstall() && !C.standalone());
   }
 
   /* ---------- data ---------- */
@@ -85,7 +84,6 @@
       const via = await C.notify(a, location.href);
       C.notice({ key: "test:" + a.id, severity: "warning", title: a.title, message: a.message, view: "#myalerts", note: "Delivered via: " + via });
     });
-    $("#paInstallBtn").addEventListener("click", async () => { await C.install(); renderNotif(); });
     document.addEventListener("aeronex:installable", renderNotif);
     $("#paOnlyMine").checked = onlyMine;
     $("#paOnlyMine").addEventListener("change", (e) => { onlyMine = e.target.checked; C.store.set("aeronex.onlyMine", onlyMine ? "1" : "0"); });
