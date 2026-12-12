@@ -40,7 +40,6 @@
         <a href="#control" data-roles="admin" hidden>Control room</a>
         <a href="#hardware" data-roles="admin" hidden>Hardware</a>
         <a href="#twin" data-roles="admin" hidden>Digital twin</a>
-        <a href="/app/" data-roles="admin" hidden>Analytics</a>
         <a href="#" class="m-only" id="mobAuth" data-login="in">Sign in</a>
       </nav>
       <div class="nav-auth" id="navAuth"><a class="nav-off" href="#" data-login="inoff">Officials</a><a class="btn btn-ghost nav-cta" href="#" data-login="up">Create account</a><a class="btn btn-primary nav-cta" href="#" data-login="in">Sign in</a></div>
@@ -319,6 +318,14 @@
       </div>
     </section>
 
+    <section class="sec ops" id="opsOverview" data-roles="admin" hidden>
+      <div class="wrap">
+        <header class="sec-head"><span class="eyebrow">Officials</span><h2>Network overview</h2>
+          <p>Every zone with its raw particulate values, early warning, likely source and how many sensor nodes are reporting.</p></header>
+        <div class="op-grid" id="opOvGrid"><p class="muted">Loading...</p></div>
+      </div>
+    </section>
+
     </div>
     <div class="view app" data-view="map" hidden>
     <!-- ===================== MAP ===================== -->
@@ -353,6 +360,15 @@
       </div>
     </section>
 
+    <section class="sec ops" id="opsHeat" data-roles="admin" hidden>
+      <div class="wrap">
+        <header class="sec-head"><span class="eyebrow">Officials</span><h2>City heatmap</h2>
+          <p>Estimated AQI between sensors, interpolated from the latest readings of every located node (kriging or inverse-distance, whichever fits better right now).</p></header>
+        <label class="chk"><input type="checkbox" id="opHeatFade" checked> Fade cells by uncertainty</label>
+        <div class="hw-card"><canvas id="opHeatCv" aria-label="City heatmap of estimated AQI"></canvas><p class="hw-note" id="opHeatMsg">Loading...</p></div>
+      </div>
+    </section>
+
     </div>
     <div class="view app" data-view="forecast" hidden>
     <!-- ===================== FORECAST ===================== -->
@@ -370,6 +386,19 @@
         </div>
         <div class="fc-cards" id="fcCards"></div>
         <div class="hw-card"><h3>AQI by hour</h3><canvas id="fcChart" aria-label="Hourly AQI chart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="sec ops" id="opsForecast" data-roles="admin" hidden>
+      <div class="wrap">
+        <header class="sec-head"><span class="eyebrow">Officials</span><h2>Zone forecast and detail</h2>
+          <p>The analytics worker's learned-model forecast for an Aeronex zone, and the zone's recent particulate history with quality flags.</p></header>
+        <div class="hw-bar"><label>Zone <select id="opZone"></select></label></div>
+        <h3 class="hw-part"><span>1</span> Forecast <em>learned model, 80% interval, from the zone's own sensors</em></h3>
+        <div id="opFcBody"><p class="muted">Loading...</p></div>
+        <h3 class="hw-part"><span>2</span> Zone detail <em>raw and smoothed PM history</em></h3>
+        <div class="hw-bar"><label>History <input type="range" id="opHours" min="1" max="48" value="6"> <span id="opHoursTxt">6 h</span></label></div>
+        <div id="opZdBody"><p class="muted">Loading...</p></div>
       </div>
     </section>
 
@@ -514,7 +543,7 @@
           <p>Pollution and vehicle-emission alerts, adaptive traffic-control recommendations, the causes behind the AQI, ways to reduce it, and reports. Decision support: confirm findings on site before acting.</p>
         </header>
         <div class="alert warning" id="ocOffline" role="alert" hidden><h4>Cannot reach the Aeronex server</h4><p id="ocOfflineTxt"></p></div>
-        <div class="toolbar">          <span class="subnav" role="navigation" aria-label="Control room sections"><button type="button" class="chip" data-scroll="ocAlerts">Alerts</button><button type="button" class="chip" data-scroll="ocTraffic">Traffic control</button><button type="button" class="chip" data-scroll="ocCauses">Causes</button><button type="button" class="chip" data-scroll="ocReduce">Reduce AQI</button><button type="button" class="chip" data-scroll="ocReports">Reports</button></span></div>
+        <div class="toolbar">          <span class="subnav" role="navigation" aria-label="Control room sections"><button type="button" class="chip" data-scroll="ocAlerts">Alerts</button><button type="button" class="chip" data-scroll="ocTraffic">Traffic control</button><button type="button" class="chip" data-scroll="ocCauses">Causes</button><button type="button" class="chip" data-scroll="ocReduce">Reduce AQI</button><button type="button" class="chip" data-scroll="ocReports">Reports</button><button type="button" class="chip" data-scroll="ocSource">Source insight</button><button type="button" class="chip" data-scroll="ocNodes">Node health</button></span></div>
         <div class="kpis" id="ocKpis" aria-label="Summary"></div>
 
         <div class="psec-h" id="ocAlerts"><span class="peyebrow">Alert centre</span><h3>Pollution and vehicle-emission alerts</h3>
@@ -560,6 +589,14 @@
           <button class="btn btn-primary" id="ocDlZones" type="button">Download zone report (CSV)</button><button class="btn btn-ghost" id="ocDlAlerts" type="button">Download alert log (CSV)</button>
           <button class="btn btn-ghost" id="ocDlJson" type="button">Download all (JSON)</button><button class="btn btn-ghost" id="ocPrintBtn" type="button">Print / Save as PDF</button></div>
           <div id="ocRepPreview"></div></div>
+
+        <div class="psec-h" id="ocSource"><span class="peyebrow">Sources</span><h3>Source insight</h3>
+          <p class="sub">A transparent guess at what is polluting each zone: rule-based evidence plus a learned classifier. Decision support, not a verdict.</p></div>
+        <div class="op-two" id="ocSourceBody"><p class="pmuted">Loading...</p></div>
+
+        <div class="psec-h" id="ocNodes"><span class="peyebrow">Hardware</span><h3>Node health</h3>
+          <p class="sub">Which sensor nodes are reporting, their faults and firmware, drift correction of the mobile nodes, and zone coverage.</p></div>
+        <div id="ocNodesBody"><p class="pmuted">Loading...</p></div>
 
       </div>
     </section>
@@ -679,5 +716,6 @@
   <script src="twin.js"></script>
   <script src="myalerts.js"></script>
   <script src="control.js"></script>
+  <script src="ops.js"></script>
 </body>
 </html>

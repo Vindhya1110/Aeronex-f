@@ -17,7 +17,7 @@
      One session for the whole site (HttpOnly cookie, or a bearer token inside the mobile app). What you can open depends on who you are:
        guest     the basic views: Home, Live AQI, Map, Heatmap, Forecast, Bus routes
        resident  + My alerts (alerts with the likely cause and protection advice, notifications)
-       official  + Control room (alerts, traffic control, causes, reports), Hardware, Digital twin, Analytics */
+       official  + Control room (alerts, traffic control, causes, reports), Hardware, Digital twin (no separate analytics dashboard: its panels are inside Live AQI, Map, Forecast and the Control room) */
   const core = AX.core;                                  // common.js
   let me = null;                                         // {username, display_name, role} when signed in, else null
   /* ---------- the city this system runs in (city.js): texts that name it follow it ---------- */

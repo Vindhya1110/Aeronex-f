@@ -220,3 +220,16 @@ def test_gps_cards_come_from_the_browser_geolocation_api_not_from_the_board(clie
     html = client.get("/").text
     assert 'id="locBar"' in html and 'id="locBtn"' in html
     assert "/v1/location" not in js                                                          # nothing is sent to the server
+
+
+def test_analytics_dashboard_is_replaced_by_panels_inside_the_site(client):
+    html = client.get("/").text
+    assert ">Analytics</a>" not in html and 'href="/app/"' not in html                       # no Analytics in the nav
+    for sec in ('id="opsOverview"', 'id="opsHeat"', 'id="opsForecast"', 'id="ocSourceBody"', 'id="ocNodesBody"'):
+        assert sec in html
+    for gone in ("ocAccess", "Official access requests"):
+        assert gone not in html
+    for old in ("Events", "Accounts", "Trends", "Risk"):
+        assert f'data-scroll="oc{old}"' not in html
+    assert client.get("/ops.js").status_code == 200
+    assert 'data-view="live"' in html and html.index("opsOverview") > html.index('data-view="live"')
