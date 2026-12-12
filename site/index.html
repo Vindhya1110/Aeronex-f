@@ -242,7 +242,12 @@
         <p class="hw-sync" id="hwSync" role="status"></p>
         <div class="hw-banner" id="hwBanner" role="alert"></div>
 
+        <h3 class="hw-part"><span>1</span> Raw sensor values <em>as the board reports them, in each sensor's own unit (µg/m³, ADC counts, °C, %, hPa)</em></h3>
         <div class="hw-grid" id="hwGrid"></div>
+
+        <h3 class="hw-part"><span>2</span> AQI values <em>derived from the particulate readings above on India's CPCB scale (0&ndash;500)</em></h3>
+        <div class="hw-grid" id="hwAqi" aria-live="polite"></div>
+        <p class="hw-note aqi-note"><b>Provisional, not an official CPCB AQI.</b> It uses only PM2.5 and PM10 from a low-cost PMS7003, averaged over the last 15 minutes (the official index uses 24-hour averages and at least three pollutants). A sub-index needs at least 12 readings, and readings older than 3 minutes are not used. The gas sensors (MQ-135, MQ-131) stay in part 1: raw ADC values are not concentrations and are never turned into AQI.</p>
         <div class="flags" id="hwFlags" aria-label="Data quality flags"></div>
 
         <div class="hw-two">

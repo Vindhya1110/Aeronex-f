@@ -53,7 +53,7 @@
     const sub = [pin ? "PIN " + pin : "PIN not available here", district, ad.state].filter(Boolean).map(esc).join(" · ");
     if (!a) { placeEl.innerHTML = `<h3>Selected place</h3><div class="pl-name">${esc(name)}</div><div class="pl-sub">${sub}</div><p class="muted">Air-quality data could not be loaded. Check your internet connection and try again.</p>`; return; }
     const pm25 = a.pm2_5 ?? null, pm10 = a.pm10 ?? null, aqi = aqiFrom(pm25, pm10), c = aqi != null ? cpcb(aqi) : null;
-    const dom = aqi == null ? "" : (U.sub(pm25, [0, 30, 60, 90, 120, 250], [30, 60, 90, 120, 250, 380]) || 0) >= (U.sub(pm10, [0, 50, 100, 250, 350, 430], [50, 100, 250, 350, 430, 510]) || 0) ? "PM2.5" : "PM10";
+    const dom = aqi == null ? "" : (U.sub(pm25, "pm25") || 0) >= (U.sub(pm10, "pm10") || 0) ? "PM2.5" : "PM10";
     const np = AX.nodePos ? AX.nodePos() : NODE, d = km(lat, lon, np.lat, np.lon), r = AX.hwLast && AX.hwLast();
     const node = `Nearest hardware node <b>${NODE.id}</b> is ${d.toFixed(1)} km away${np.src === "GPS" ? " (GPS position)" : ""}` + (r ? ` · MQ-135 ${num(r[2], 0)} ADC (${esc(AX.hwStatus().s.toLowerCase())})` : "") + ".";
     placeEl.innerHTML = `<h3>Selected place</h3>

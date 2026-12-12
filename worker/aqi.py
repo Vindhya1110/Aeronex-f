@@ -22,7 +22,7 @@ CATEGORIES = [(50, "Good"), (100, "Satisfactory"), (200, "Moderate"),
 def sub_index(conc: Optional[float], table) -> Optional[int]:
     """CPCB: Ip = (IHi - ILo) / (BPHi - BPLo) * (Cp - BPLo) + ILo within the band containing Cp.
     Values in the sliver between two published bands (e.g. 30.4) take the next band's ILo."""
-    if conc is None or conc < 0:
+    if conc is None or conc != conc or conc < 0:        # missing, NaN (NaN != NaN) or negative: no sub-index, never "500"
         return None
     for lo, hi, ilo, ihi in table:
         if conc <= hi:

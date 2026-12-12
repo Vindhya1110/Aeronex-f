@@ -509,3 +509,11 @@ body[data-role="user"]:not([data-view="home"])::before,body[data-role="admin"]:n
 .hx-title em{font-style:normal;color:#a9c9d4;font-size:.85rem;margin-left:8px}
 .hx-frame{display:block;width:100%;height:calc(100vh - 68px - 54px);min-height:520px;border:0;background:#2d1b12}
 @media (max-width:700px){.hx-title em{display:none}}
+
+/* ---------- hardware page: part 1 (raw units) and part 2 (AQI) ---------- */
+.hw-part{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 12px;margin:26px 0 12px;font-size:1.15rem;color:#fff}
+.hw-part span{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--teal);color:#06202b;font-weight:800;font-size:.9rem}
+.hw-part em{font-style:normal;font-weight:400;font-size:.85rem;color:#a9c9d4}
+.aqi-tile{border-color:var(--c,rgba(94,234,212,.2));box-shadow:inset 4px 0 0 var(--c,transparent)}
+.aqi-tile .v span{color:var(--c,#e6f6fb)}
+.aqi-note{margin-bottom:16px}

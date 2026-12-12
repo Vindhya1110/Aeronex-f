@@ -47,13 +47,16 @@
   };
 
   /* ---------- CPCB AQI from PM (reference feed only; never from MQ proxies) ---------- */
-  const IL = [0, 50, 100, 200, 300, 400], IH = [50, 100, 200, 300, 400, 500];
-  const LO25 = [0, 30, 60, 90, 120, 250], HI25 = [30, 60, 90, 120, 250, 380];
-  const LO10 = [0, 50, 100, 250, 350, 430], HI10 = [50, 100, 250, 350, 430, 510];
-  const sub = (v, LO, HI) => {
-    if (v == null || Number.isNaN(v)) return null;
-    v = Math.max(0, v);
-    for (let i = 0; i < 6; i++) if (v <= HI[i]) return Math.round(IL[i] + ((IH[i] - IL[i]) * (v - LO[i])) / (HI[i] - LO[i]));
+  // Same bands as worker/aqi.py: (conc_lo, conc_hi, aqi_lo, aqi_hi) in µg/m³, exactly as CPCB publishes them (PM2.5 "31-60" <-> AQI "51-100").
+  // The open top bands ("250+", "430+") need an upper anchor for the interpolation: ASSUMED 500 / 600, capped at 500 beyond that.
+  const BP = {
+    pm25: [[0, 30, 0, 50], [31, 60, 51, 100], [61, 90, 101, 200], [91, 120, 201, 300], [121, 250, 301, 400], [251, 500, 401, 500]],
+    pm10: [[0, 50, 0, 50], [51, 100, 51, 100], [101, 250, 101, 200], [251, 350, 201, 300], [351, 430, 301, 400], [431, 600, 401, 500]],
+  };
+  // Ip = (IHi - ILo) / (BPHi - BPLo) * (Cp - BPLo) + ILo ; missing / NaN / negative -> null (never 0 or 500)
+  const sub = (v, kind) => {
+    if (v == null || Number.isNaN(v) || v < 0) return null;
+    for (const [lo, hi, ilo, ihi] of BP[kind]) if (v <= hi) return Math.round(ilo + Math.max(0, v - lo) * (ihi - ilo) / (hi - lo));
     return 500;
   };
   const CATS = [
@@ -72,7 +75,7 @@
   const clamp = (v) => Math.max(0, Math.min(4095, v));
 
   const getJson = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
-  const aqiFrom = (p25, p10) => (p25 == null && p10 == null ? null : Math.max(sub(p25, LO25, HI25) || 0, sub(p10, LO10, HI10) || 0));
+  const aqiFrom = (p25, p10) => { const a = sub(p25, "pm25"), b = sub(p10, "pm10"); return a == null && b == null ? null : Math.max(a || 0, b || 0); };
   AX.util = { aqiFrom, cpcb, num, esc, WX, getJson, ZONES, NODE, sub };
 
   /* ---------- state (restored from the last session so readings never disappear) ---------- */
@@ -274,6 +277,35 @@
     try { audio = audio || new AudioContext(); const o = audio.createOscillator(); o.frequency.value = 880; o.connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.25); } catch { /* ignore */ }
   }
 
+  /* ---------- Part 2: derived AQI values (from the raw PM readings of Part 1) ---------- */
+  const AQI_WIN_MS = 15 * 60 * 1000, AQI_MIN_N = 12, AQI_STALE_MS = 3 * 60 * 1000;
+  const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+  function renderAqi() {
+    const box = $("#hwAqi"); if (!box) return;
+    const now = Date.now(), f25 = FIELDS.find((f) => f.k === "pm25"), f10 = FIELDS.find((f) => f.k === "pm10");
+    const recent = rows.filter((x) => now - x[0] <= AQI_WIN_MS);
+    const v25 = recent.map((x) => cell(x, f25)).filter((v) => v != null && Number.isFinite(v) && v >= 0);
+    const v10 = recent.map((x) => cell(x, f10)).filter((v) => v != null && Number.isFinite(v) && v >= 0);
+    const newest = rows.length ? now - last()[0] : Infinity;
+    const enough = v25.length >= AQI_MIN_N && newest <= AQI_STALE_MS;
+    const tile = (name, big, unit, sub2, color) => `<div class="hw-tile aqi-tile"${color ? ` style="--c:${color}"` : ""}><div class="k">${name}</div><div class="v"><span>${big}</span> <small>${unit}</small></div><div class="s">${sub2}</div></div>`;
+    if (!enough) {
+      const why = !rows.length || !hasExt(last()) ? "The node has not reported PM2.5 / PM10 yet (connect a PMS7003 board)." : newest > AQI_STALE_MS ? "The last reading is older than 3 minutes, so it is not treated as current." : `Collecting readings: ${v25.length} of ${AQI_MIN_N} needed in the last 15 minutes.`;
+      box.innerHTML = tile("PM2.5 sub-index", "--", "", "no value yet") + tile("PM10 sub-index", "--", "", "no value yet") + tile("Provisional particulate indicator", "--", "", esc(why));
+      return;
+    }
+    const a25 = mean(v25), a10 = v10.length >= AQI_MIN_N ? mean(v10) : null;
+    const s25 = sub(a25, "pm25"), s10 = a10 == null ? null : sub(a10, "pm10");
+    const dom = s10 != null && s10 > s25 ? "PM10" : "PM2.5", top = Math.max(s25, s10 || 0), c = cpcb(top);
+    const spanMin = Math.round((recent[recent.length - 1][0] - recent[0][0]) / 60000);
+    const col = (v) => (v == null ? null : cpcb(v).c);
+    box.innerHTML =
+      tile("PM2.5 sub-index", s25, "/ 500", `${cpcb(s25).name} &middot; from ${num(a25, 1)} µg/m³ (mean of ${v25.length} readings)`, col(s25)) +
+      tile("PM10 sub-index", s10 == null ? "--" : s10, s10 == null ? "" : "/ 500", s10 == null ? "no PM10 average yet" : `${cpcb(s10).name} &middot; from ${num(a10, 1)} µg/m³ (mean of ${v10.length} readings)`, col(s10)) +
+      tile("Provisional particulate indicator", top, "/ 500", `<b>${c.name}</b> &middot; set by ${dom} &middot; averaged over the last ${Math.max(1, spanMin)} min`, c.c);
+  }
+  setInterval(renderAqi, 5000);
+
   /* ---------- rendering: values, status, flags ---------- */
   function renderValues() {
     const r = last(), live = isLive(), th = thresh(), hot = [];
@@ -291,6 +323,7 @@
     const b = $("#hwBanner");
     if (hot.length) { b.style.display = "block"; b.textContent = "High gas reading: " + hot.join(", ") + " (alert level " + th + " ADC)"; beep(); } else b.style.display = "none";
     $("#hwDock").classList.toggle("alarm", hot.length > 0);
+    renderAqi();
     updateMapHW();
   }
   function renderStatus() {
